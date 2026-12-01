@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 """
-Kiro Proxy Cross-platform Build Script
+KiroGate Cross-platform Build Script
 Supports: Windows / macOS / Linux
 
 Usage:
@@ -14,8 +14,8 @@ import shutil
 import subprocess
 from pathlib import Path
 
-APP_NAME = "KiroProxy"
-VERSION = "1.7.16"
+APP_NAME = "KiroGate"
+VERSION = "2.12.51522"
 MAIN_SCRIPT = "run.py"
 ICON_DIR = Path("assets")
 
@@ -53,7 +53,7 @@ def build_app():
     clean_build()
     
     # Check if spec file exists
-    spec_file = Path("KiroProxy.spec")
+    spec_file = Path("KiroGate.spec")
     if spec_file.exists():
         print(f"[OK] Using spec file: {spec_file}")
         args = [
@@ -93,24 +93,24 @@ def build_app():
             args.extend(["--add-data", f"{ICON_DIR}{sep}assets"])
         
         # 添加文档和 i18n 文件
-        docs_dir = Path("kiro_proxy/docs")
-        i18n_dir = Path("kiro_proxy/web/i18n")
+        docs_dir = Path("kiro_gate/docs")
+        i18n_dir = Path("kiro_gate/web/i18n")
         if docs_dir.exists():
             sep = ";" if platform == "windows" else ":"
-            args.extend(["--add-data", f"{docs_dir}{sep}kiro_proxy/docs"])
+            args.extend(["--add-data", f"{docs_dir}{sep}kiro_gate/docs"])
         if i18n_dir.exists():
             sep = ";" if platform == "windows" else ":"
-            args.extend(["--add-data", f"{i18n_dir}{sep}kiro_proxy/web/i18n"])
+            args.extend(["--add-data", f"{i18n_dir}{sep}kiro_gate/web/i18n"])
 
-        webui_file = Path("kiro_proxy/web/webui.py")
+        webui_file = Path("kiro_gate/web/webui.py")
         if webui_file.exists():
             sep = ";" if platform == "windows" else ":"
-            args.extend(["--add-data", f"{webui_file}{sep}kiro_proxy/web"])
+            args.extend(["--add-data", f"{webui_file}{sep}kiro_gate/web"])
         
-        # 收集整个 kiro_proxy 包
-        args.extend(["--collect-submodules", "kiro_proxy"])
-        args.extend(["--collect-data", "kiro_proxy"])
-        args.extend(["--hidden-import", "kiro_proxy.web.webui"])
+        # 收集整个 kiro_gate 包
+        args.extend(["--collect-submodules", "kiro_gate"])
+        args.extend(["--collect-data", "kiro_gate"])
+        args.extend(["--hidden-import", "kiro_gate.web.webui"])
         
         args.append(MAIN_SCRIPT)
     
@@ -186,7 +186,7 @@ def create_release_package(platform, binary_path):
 def show_all_platforms():
     print(f"""
 {'='*60}
-  Kiro Proxy Cross-platform Build Instructions
+  KiroGate Cross-platform Build Instructions
 {'='*60}
 
 This script must run on the target platform.
@@ -195,19 +195,19 @@ This script must run on the target platform.
   Run on Windows:
     python build.py
   
-  Output: release/KiroProxy-{VERSION}-Windows.zip
+  Output: release/KiroGate-{VERSION}-Windows.zip
 
 [macOS]
   Run on macOS:
     python build.py
   
-  Output: release/KiroProxy-{VERSION}-macOS.zip
+  Output: release/KiroGate-{VERSION}-macOS.zip
 
 [Linux]
   Run on Linux:
     python build.py
   
-  Output: release/KiroProxy-{VERSION}-Linux.tar.gz
+  Output: release/KiroGate-{VERSION}-Linux.tar.gz
 
 [GitHub Actions]
   Push to GitHub and Actions will build all platforms.

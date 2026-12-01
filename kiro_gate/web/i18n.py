@@ -15,7 +15,7 @@ _loaded = False
 # 语言文件目录 - 支持 PyInstaller 打包
 if hasattr(sys, '_MEIPASS'):
     # PyInstaller 打包后的临时目录
-    I18N_DIR = Path(sys._MEIPASS) / "kiro_proxy" / "web" / "i18n"
+    I18N_DIR = Path(sys._MEIPASS) / "kiro_gate" / "web" / "i18n"
 else:
     # 源码运行
     I18N_DIR = Path(__file__).parent / "i18n"

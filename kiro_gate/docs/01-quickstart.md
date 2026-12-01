@@ -4,11 +4,11 @@
 
 ### 方式一：下载预编译版本
 
-从 [Releases](https://github.com/yourname/kiro-proxy/releases) 下载对应平台的安装包：
+从 [Releases](https://github.com/yourname/kiro-gate/releases) 下载对应平台的安装包：
 
-- **Windows**: `kiro-proxy-windows.zip`
-- **macOS**: `kiro-proxy-macos.zip`
-- **Linux**: `kiro-proxy-linux.tar.gz`
+- **Windows**: `kiro-gate-windows.zip`
+- **macOS**: `kiro-gate-macos.zip`
+- **Linux**: `kiro-gate-linux.tar.gz`
 
 解压后双击运行即可。
 
@@ -16,8 +16,8 @@
 
 ```bash
 # 克隆项目
-git clone https://github.com/yourname/kiro-proxy.git
-cd kiro-proxy
+git clone https://github.com/yourname/kiro-gate.git
+cd kiro-gate
 
 # 创建虚拟环境
 python -m venv venv
@@ -39,7 +39,7 @@ python run.py 8081
 
 ## 获取 Kiro 账号
 
-Kiro Proxy 需要 Kiro 账号的 Token 才能工作。有两种方式获取：
+KiroGate 需要 Kiro 账号的 Token 才能工作。有两种方式获取：
 
 ### 方式一：在线登录（推荐）
 
@@ -73,14 +73,14 @@ Kiro Proxy 需要 Kiro 账号的 Token 才能工作。有两种方式获取：
 2. 打开设置，添加自定义 Provider：
 
 ```
-名称: Kiro Proxy
+名称: KiroGate
 API Provider: Anthropic
 API Key: any（随便填一个）
 Base URL: http://localhost:8080
 模型: claude-sonnet-4.5
 ```
 
-3. 选择 Kiro Proxy 作为当前 Provider
+3. 选择 KiroGate 作为当前 Provider
 
 ### Codex CLI
 
@@ -95,7 +95,7 @@ model = "gpt-4o"
 model_provider = "kiro"
 
 [model_providers.kiro]
-name = "Kiro Proxy"
+name = "KiroGate"
 base_url = "http://localhost:8080/v1"
 ```
 

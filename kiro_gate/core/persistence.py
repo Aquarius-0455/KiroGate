@@ -4,7 +4,7 @@ from pathlib import Path
 from typing import List, Dict, Any
 
 # 配置文件路径
-CONFIG_DIR = Path.home() / ".kiro-proxy"
+CONFIG_DIR = Path.home() / ".kiro-gate"
 CONFIG_FILE = CONFIG_DIR / "config.json"
 
 

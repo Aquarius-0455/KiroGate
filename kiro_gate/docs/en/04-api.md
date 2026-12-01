@@ -126,7 +126,7 @@ Generate Content API, Gemini compatible.
 
 ### Config File Locations
 
-- Account config: `~/.kiro-proxy/config.json`
+- Account config: `~/.kiro-gate/config.json`
 - Token cache: `~/.aws/sso/cache/`
 
 ### Config Import/Export

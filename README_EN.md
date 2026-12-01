@@ -1,5 +1,5 @@
 <p align="center">
-  <img src="assets/icon.svg" width="80" height="96" alt="Kiro Proxy">
+  <img src="assets/icon.svg" width="80" height="96" alt="KiroGate">
 </p>
 
 <h1 align="center">Kiro API Proxy</h1>
@@ -104,8 +104,8 @@ Download from [Releases](../../releases) for your platform and run directly.
 
 ```bash
 # Clone project
-git clone https://github.com/petehsu/KiroProxy.git
-cd KiroProxy
+git clone https://github.com/petehsu/KiroGate.git
+cd KiroGate
 
 # Create virtual environment
 python -m venv venv
@@ -173,7 +173,7 @@ python run.py status                     # View status
 ### Claude Code Configuration
 
 ```
-Name: Kiro Proxy
+Name: KiroGate
 API Key: any
 Base URL: http://localhost:8080
 Model: claude-sonnet-4.5

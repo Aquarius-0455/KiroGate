@@ -18,7 +18,7 @@ import logging
 logging.basicConfig(level=logging.INFO, format='%(asctime)s - %(levelname)s - %(message)s')
 logger = logging.getLogger(__name__)
 
-app = FastAPI(title="Kiro API Proxy")
+app = FastAPI(title="KiroGate API Gateway")
 
 # Kiro API 配置
 KIRO_API_URL = "https://q.us-east-1.amazonaws.com/generateAssistantResponse"
@@ -173,7 +173,7 @@ async def root():
     token_exists = TOKEN_PATH.exists()
     return {
         "status": "ok",
-        "service": "Kiro API Proxy",
+        "service": "KiroGate API Gateway",
         "token_available": token_exists,
         "endpoints": {
             "chat": "/v1/chat/completions",

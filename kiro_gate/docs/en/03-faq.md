@@ -167,5 +167,5 @@ OpenAI model names auto-map:
 
 ### Where are Config Files
 
-- Account config: `~/.kiro-proxy/config.json`
+- Account config: `~/.kiro-gate/config.json`
 - Token files: `~/.aws/sso/cache/*.json`

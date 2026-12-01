@@ -998,7 +998,7 @@ def get_remote_login_page(session_id: str) -> str:
     <head>
         <meta charset="UTF-8">
         <meta name="viewport" content="width=device-width, initial-scale=1.0">
-        <title>Kiro Proxy 远程登录</title>
+        <title>KiroGate 远程登录</title>
         <style>
             * {{ margin: 0; padding: 0; box-sizing: border-box; }}
             body {{ font-family: -apple-system, BlinkMacSystemFont, sans-serif; background: #f5f5f5; min-height: 100vh; display: flex; align-items: center; justify-content: center; }}
@@ -1025,7 +1025,7 @@ def get_remote_login_page(session_id: str) -> str:
     </head>
     <body>
         <div class="card">
-            <h1>🔐 Kiro Proxy 远程登录</h1>
+            <h1>🔐 KiroGate 远程登录</h1>
             
             <div id="step1">
                 <p>点击下方按钮开始登录流程</p>

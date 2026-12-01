@@ -53,7 +53,7 @@ async def log_requests(request: Request, call_next):
 @app.get("/")
 async def root():
     """健康检查"""
-    return {"status": "ok", "message": "Kiro Proxy Server Running", "requests_logged": len(request_log)}
+    return {"status": "ok", "message": "KiroGate Server Running", "requests_logged": len(request_log)}
 
 @app.get("/logs")
 async def get_logs():
@@ -89,7 +89,7 @@ async def mock_chat_completions(request: Request):
         "id": "chatcmpl-test",
         "object": "chat.completion",
         "created": int(datetime.now().timestamp()),
-        "model": "kiro-proxy-test",
+        "model": "kiro-gate-test",
         "choices": [{
             "index": 0,
             "message": {

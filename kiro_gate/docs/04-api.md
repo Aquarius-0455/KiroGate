@@ -126,7 +126,7 @@ Generate Content API，兼容 Gemini 格式。
 
 ### 配置文件位置
 
-- 账号配置：`~/.kiro-proxy/config.json`
+- 账号配置：`~/.kiro-gate/config.json`
 - Token 缓存：`~/.aws/sso/cache/`
 
 ### 配置导入导出

@@ -1,6 +1,6 @@
 # Server Deployment Guide
 
-This guide covers deploying Kiro Proxy on various server environments.
+This guide covers deploying KiroGate on various server environments.
 
 ## Table of Contents
 
@@ -21,38 +21,38 @@ Simplest method, no dependencies required.
 
 ```bash
 # Download latest version
-wget https://github.com/petehsu/KiroProxy/releases/latest/download/KiroProxy-1.7.1-linux-x86_64
+wget https://github.com/petehsu/KiroGate/releases/latest/download/KiroGate-1.7.1-linux-x86_64
 
 # Add execute permission
-chmod +x KiroProxy-1.7.1-linux-x86_64
+chmod +x KiroGate-1.7.1-linux-x86_64
 
 # Run
-./KiroProxy-1.7.1-linux-x86_64
+./KiroGate-1.7.1-linux-x86_64
 
 # Specify port
-./KiroProxy-1.7.1-linux-x86_64 8081
+./KiroGate-1.7.1-linux-x86_64 8081
 ```
 
 ### macOS
 
 ```bash
 # Intel Mac
-curl -LO https://github.com/petehsu/KiroProxy/releases/latest/download/KiroProxy-1.7.1-macos-x86_64
-chmod +x KiroProxy-1.7.1-macos-x86_64
-./KiroProxy-1.7.1-macos-x86_64
+curl -LO https://github.com/petehsu/KiroGate/releases/latest/download/KiroGate-1.7.1-macos-x86_64
+chmod +x KiroGate-1.7.1-macos-x86_64
+./KiroGate-1.7.1-macos-x86_64
 
 # If prompted about unverified developer:
-xattr -d com.apple.quarantine KiroProxy-1.7.1-macos-x86_64
+xattr -d com.apple.quarantine KiroGate-1.7.1-macos-x86_64
 ```
 
 ### Windows
 
 ```powershell
 # PowerShell download
-Invoke-WebRequest -Uri "https://github.com/petehsu/KiroProxy/releases/latest/download/KiroProxy-1.7.1-windows-x86_64.exe" -OutFile "KiroProxy.exe"
+Invoke-WebRequest -Uri "https://github.com/petehsu/KiroGate/releases/latest/download/KiroGate-1.7.1-windows-x86_64.exe" -OutFile "KiroGate.exe"
 
 # Run
-.\KiroProxy.exe
+.\KiroGate.exe
 ```
 
 ---
@@ -63,8 +63,8 @@ Requires Python 3.9+ and Git.
 
 ```bash
 # Clone project
-git clone https://github.com/petehsu/KiroProxy.git
-cd KiroProxy
+git clone https://github.com/petehsu/KiroGate.git
+cd KiroGate
 
 # Create virtual environment (recommended)
 python3 -m venv venv
@@ -83,7 +83,7 @@ python run.py 8081
 ### Update to Latest Version
 
 ```bash
-cd KiroProxy
+cd KiroGate
 git pull origin main
 pip install -r requirements.txt
 ```
@@ -108,7 +108,7 @@ COPY . .
 
 EXPOSE 8080
 
-VOLUME ["/root/.config/kiro-proxy"]
+VOLUME ["/root/.config/kiro-gate"]
 
 CMD ["python", "run.py"]
 ```
@@ -116,8 +116,8 @@ CMD ["python", "run.py"]
 Build and run:
 
 ```bash
-docker build -t kiro-proxy .
-docker run -d -p 8080:8080 -v kiro-data:/root/.config/kiro-proxy --name kiro-proxy kiro-proxy
+docker build -t kiro-gate .
+docker run -d -p 8080:8080 -v kiro-data:/root/.config/kiro-gate --name kiro-gate kiro-gate
 ```
 
 ---
@@ -128,7 +128,7 @@ Servers usually don't have browsers. Several ways to add accounts:
 
 ### Option 1: Remote Login Link (Recommended)
 
-1. Start KiroProxy on server
+1. Start KiroGate on server
 2. Open `http://server-ip:8080` in local browser
 3. Click "Remote Login Link" button
 4. Copy generated link, open in local browser
@@ -139,7 +139,7 @@ Servers usually don't have browsers. Several ways to add accounts:
 
 **On local computer:**
 ```bash
-# Run KiroProxy and login
+# Run KiroGate and login
 python run.py
 
 # Export accounts
@@ -170,7 +170,7 @@ python run.py accounts add
 
 ### Linux (systemd)
 
-Create `/etc/systemd/system/kiro-proxy.service`:
+Create `/etc/systemd/system/kiro-gate.service`:
 
 ```ini
 [Unit]
@@ -180,8 +180,8 @@ After=network.target
 [Service]
 Type=simple
 User=root
-WorkingDirectory=/opt/kiro-proxy
-ExecStart=/opt/kiro-proxy/KiroProxy
+WorkingDirectory=/opt/kiro-gate
+ExecStart=/opt/kiro-gate/KiroGate
 Restart=always
 RestartSec=10
 
@@ -192,14 +192,14 @@ WantedBy=multi-user.target
 ```bash
 # Enable and start
 sudo systemctl daemon-reload
-sudo systemctl enable kiro-proxy
-sudo systemctl start kiro-proxy
+sudo systemctl enable kiro-gate
+sudo systemctl start kiro-gate
 
 # Check status
-sudo systemctl status kiro-proxy
+sudo systemctl status kiro-gate
 
 # View logs
-sudo journalctl -u kiro-proxy -f
+sudo journalctl -u kiro-gate -f
 ```
 
 ### Linux (screen/tmux)
@@ -207,7 +207,7 @@ sudo journalctl -u kiro-proxy -f
 ```bash
 # Using screen
 screen -S kiro
-./KiroProxy
+./KiroGate
 # Press Ctrl+A D to detach
 
 # Reattach
@@ -218,13 +218,13 @@ screen -r kiro
 
 ```powershell
 # Create scheduled task (auto-start on boot)
-$action = New-ScheduledTaskAction -Execute "C:\KiroProxy\KiroProxy.exe"
+$action = New-ScheduledTaskAction -Execute "C:\KiroGate\KiroGate.exe"
 $trigger = New-ScheduledTaskTrigger -AtStartup
 $principal = New-ScheduledTaskPrincipal -UserId "SYSTEM" -LogonType ServiceAccount
-Register-ScheduledTask -TaskName "KiroProxy" -Action $action -Trigger $trigger -Principal $principal
+Register-ScheduledTask -TaskName "KiroGate" -Action $action -Trigger $trigger -Principal $principal
 
 # Start immediately
-Start-ScheduledTask -TaskName "KiroProxy"
+Start-ScheduledTask -TaskName "KiroGate"
 ```
 
 ---
@@ -283,7 +283,7 @@ lsof -i :8080  # Linux/macOS
 netstat -ano | findstr :8080  # Windows
 
 # Use different port
-./KiroProxy 8081
+./KiroGate 8081
 ```
 
 ### Firewall Configuration
@@ -301,15 +301,15 @@ sudo firewall-cmd --reload
 
 **Windows:**
 ```powershell
-New-NetFirewallRule -DisplayName "KiroProxy" -Direction Inbound -Port 8080 -Protocol TCP -Action Allow
+New-NetFirewallRule -DisplayName "KiroGate" -Direction Inbound -Port 8080 -Protocol TCP -Action Allow
 ```
 
 ### View Logs
 
 ```bash
 # systemd
-sudo journalctl -u kiro-proxy -f
+sudo journalctl -u kiro-gate -f
 
 # Direct run
-./KiroProxy 2>&1 | tee kiro.log
+./KiroGate 2>&1 | tee kiro.log
 ```

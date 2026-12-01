@@ -189,5 +189,5 @@ Token 保存在 `~/.aws/sso/cache/` 目录下：
 
 ### 配置文件在哪里
 
-- 账号配置：`~/.kiro-proxy/config.json`
+- 账号配置：`~/.kiro-gate/config.json`
 - Token 文件：`~/.aws/sso/cache/*.json`

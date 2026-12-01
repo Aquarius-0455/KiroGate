@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Kiro Proxy CLI - 轻量命令行工具"""
+"""KiroGate CLI - 轻量命令行工具"""
 import argparse
 import asyncio
 import json
@@ -197,7 +197,7 @@ def cmd_login_remote(args):
     print(f"  {scheme}://{host}/remote-login/{session_id}")
     print(f"\n链接有效期 10 分钟")
     print("\n登录完成后，在那台机器上导出账号，然后在这里导入:")
-    print(f"  python -m kiro_proxy accounts import xxx.json")
+    print(f"  python -m kiro_gate accounts import xxx.json")
 
 
 def cmd_login_social(args):
@@ -266,7 +266,7 @@ def cmd_status(args):
     from .core import state
     stats = state.get_stats()
     
-    print("Kiro Proxy 状态")
+    print("KiroGate 状态")
     print("-" * 40)
     print(f"运行时间: {stats['uptime_seconds']} 秒")
     print(f"总请求数: {stats['total_requests']}")
@@ -279,10 +279,10 @@ def cmd_status(args):
 
 def main():
     parser = argparse.ArgumentParser(
-        prog="kiro-proxy",
-        description="Kiro API Proxy CLI"
+        prog="kiro-gate",
+        description="KiroGate API Gateway CLI"
     )
-    parser.add_argument("-v", "--version", action="version", version="1.7.16")
+    parser.add_argument("-v", "--version", action="version", version="2.12.51522")
     
     subparsers = parser.add_subparsers(dest="command", help="命令")
     

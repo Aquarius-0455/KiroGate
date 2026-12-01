@@ -102,7 +102,7 @@ async def start_device_flow(region: str = "us-east-1") -> Tuple[bool, dict]:
         print(f"[DeviceFlow] Step 1: 注册 OIDC 客户端...")
         
         reg_body = {
-            "clientName": "Kiro Proxy",
+            "clientName": "KiroGate",
             "clientType": "public",
             "scopes": KIRO_SCOPES,
             "grantTypes": ["urn:ietf:params:oauth:grant-type:device_code", "refresh_token"],
@@ -281,7 +281,7 @@ def cancel_device_flow() -> bool:
     return False
 
 
-async def save_credentials_to_file(credentials: dict, name: str = "kiro-proxy-auth") -> str:
+async def save_credentials_to_file(credentials: dict, name: str = "kiro-gate-auth") -> str:
     """
     保存凭证到文件
     
@@ -507,7 +507,7 @@ async def start_callback_server() -> Tuple[bool, dict]:
         <head><title>登录成功</title></head>
         <body style="font-family:sans-serif;text-align:center;padding:50px">
             <h1>✅ 登录成功</h1>
-            <p>您可以关闭此窗口并返回 Kiro Proxy</p>
+            <p>您可以关闭此窗口并返回 KiroGate</p>
             <script>setTimeout(()=>window.close(),2000)</script>
         </body>
         </html>

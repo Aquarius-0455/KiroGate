@@ -7,12 +7,12 @@ from pathlib import Path
 
 
 def _load_webui_module():
-    module_name = "kiro_proxy.web.webui"
+    module_name = "kiro_gate.web.webui"
     if module_name in sys.modules:
         return sys.modules[module_name]
 
     if hasattr(sys, "_MEIPASS"):
-        candidate = Path(sys._MEIPASS) / "kiro_proxy" / "web" / "webui.py"
+        candidate = Path(sys._MEIPASS) / "kiro_gate" / "web" / "webui.py"
     else:
         candidate = Path(__file__).resolve().parent / "webui.py"
 

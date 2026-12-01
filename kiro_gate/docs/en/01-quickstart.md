@@ -4,11 +4,11 @@
 
 ### Option 1: Download Pre-built Binary
 
-Download the package for your platform from [Releases](https://github.com/petehsu/KiroProxy/releases):
+Download the package for your platform from [Releases](https://github.com/petehsu/KiroGate/releases):
 
-- **Windows**: `kiro-proxy-windows.zip`
-- **macOS**: `kiro-proxy-macos.zip`
-- **Linux**: `kiro-proxy-linux.tar.gz`
+- **Windows**: `kiro-gate-windows.zip`
+- **macOS**: `kiro-gate-macos.zip`
+- **Linux**: `kiro-gate-linux.tar.gz`
 
 Extract and double-click to run.
 
@@ -16,8 +16,8 @@ Extract and double-click to run.
 
 ```bash
 # Clone the project
-git clone https://github.com/petehsu/KiroProxy.git
-cd KiroProxy
+git clone https://github.com/petehsu/KiroGate.git
+cd KiroGate
 
 # Create virtual environment
 python -m venv venv
@@ -39,7 +39,7 @@ After startup, open http://localhost:8080 in your browser.
 
 ## Get Kiro Account
 
-Kiro Proxy needs Kiro account tokens to work. Two ways to get them:
+KiroGate needs Kiro account tokens to work. Two ways to get them:
 
 ### Option 1: Online Login (Recommended)
 
@@ -73,14 +73,14 @@ This is the recommended method. Tool calling has been verified to work.
 2. Open settings, add custom Provider:
 
 ```
-Name: Kiro Proxy
+Name: KiroGate
 API Provider: Anthropic
 API Key: any (any value works)
 Base URL: http://localhost:8080
 Model: claude-sonnet-4.5
 ```
 
-3. Select Kiro Proxy as current Provider
+3. Select KiroGate as current Provider
 
 ### Codex CLI
 
@@ -95,7 +95,7 @@ model = "gpt-4o"
 model_provider = "kiro"
 
 [model_providers.kiro]
-name = "Kiro Proxy"
+name = "KiroGate"
 base_url = "http://localhost:8080/v1"
 ```
 

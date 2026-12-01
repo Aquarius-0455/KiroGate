@@ -1,4 +1,4 @@
-"""Kiro API Proxy - 主应用"""
+"""KiroGate API Gateway - 主应用"""
 import json
 import uuid
 import httpx
@@ -34,7 +34,7 @@ async def lifespan(app: FastAPI):
     await scheduler.stop()
 
 
-app = FastAPI(title="Kiro API Proxy", docs_url="/docs", redoc_url=None, lifespan=lifespan)
+app = FastAPI(title="KiroGate API Gateway", docs_url="/docs", redoc_url=None, lifespan=lifespan)
 
 app.add_middleware(
     CORSMiddleware,
@@ -507,10 +507,10 @@ def _get_docs_dir_for_lang() -> Path:
     """根据当前语言获取文档目录"""
     from .web.i18n import get_current_lang
     lang = get_current_lang()
-    lang_docs_dir = get_resource_path(f"kiro_proxy/docs/{lang}")
+    lang_docs_dir = get_resource_path(f"kiro_gate/docs/{lang}")
     if lang_docs_dir.exists():
         return lang_docs_dir, lang
-    return get_resource_path("kiro_proxy/docs"), "zh"
+    return get_resource_path("kiro_gate/docs"), "zh"
 
 @app.get("/api/docs")
 async def api_docs_list():
@@ -534,7 +534,7 @@ async def api_docs_content(doc_id: str):
     doc_file = docs_dir / f"{doc_id}.md"
     if not doc_file.exists():
         # 回退到默认目录
-        fallback_dir = get_resource_path("kiro_proxy/docs")
+        fallback_dir = get_resource_path("kiro_gate/docs")
         doc_file = fallback_dir / f"{doc_id}.md"
         if not doc_file.exists():
             error_msg = "Document not found" if lang == "en" else "文档不存在"
@@ -552,7 +552,7 @@ def run(port: int = 8080):
     host = os.environ.get("KIRO_PROXY_HOST", "0.0.0.0")
     state.current_port = port  # 设置当前端口供 WebUI 显示
     print(f"\n{'='*50}")
-    print(f"  Kiro API Proxy v1.7.16")
+    print(f"  KiroGate v2.12.51522")
     print(f"  http://{host}:{port}")
     print(f"{'='*50}\n")
     uvicorn.run(app, host=host, port=port)

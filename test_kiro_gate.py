@@ -63,4 +63,4 @@ if __name__ == "__main__":
     except requests.exceptions.ConnectionError:
         print("\n❌ 连接失败！请先启动代理服务器:")
         print("   source venv/bin/activate")
-        print("   python kiro_proxy.py")
+        print("   python kiro_gate.py")

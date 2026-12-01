@@ -1,6 +1,6 @@
 # 服务器部署指南
 
-本文档详细介绍如何在各种服务器环境中部署 Kiro Proxy。
+本文档详细介绍如何在各种服务器环境中部署 KiroGate。
 
 ## 目录
 
@@ -22,69 +22,69 @@
 
 ```bash
 # 下载最新版本
-wget https://github.com/petehsu/KiroProxy/releases/latest/download/KiroProxy-1.7.1-linux-x86_64
+wget https://github.com/petehsu/KiroGate/releases/latest/download/KiroGate-1.7.1-linux-x86_64
 
 # 添加执行权限
-chmod +x KiroProxy-1.7.1-linux-x86_64
+chmod +x KiroGate-1.7.1-linux-x86_64
 
 # 运行
-./KiroProxy-1.7.1-linux-x86_64
+./KiroGate-1.7.1-linux-x86_64
 
 # 指定端口
-./KiroProxy-1.7.1-linux-x86_64 8081
+./KiroGate-1.7.1-linux-x86_64 8081
 ```
 
 **使用 curl 下载：**
 
 ```bash
-curl -LO https://github.com/petehsu/KiroProxy/releases/latest/download/KiroProxy-1.7.1-linux-x86_64
-chmod +x KiroProxy-1.7.1-linux-x86_64
-./KiroProxy-1.7.1-linux-x86_64
+curl -LO https://github.com/petehsu/KiroGate/releases/latest/download/KiroGate-1.7.1-linux-x86_64
+chmod +x KiroGate-1.7.1-linux-x86_64
+./KiroGate-1.7.1-linux-x86_64
 ```
 
 **Debian/Ubuntu 使用 deb 包：**
 
 ```bash
-wget https://github.com/petehsu/KiroProxy/releases/latest/download/kiroproxy_1.7.1_amd64.deb
-sudo dpkg -i kiroproxy_1.7.1_amd64.deb
+wget https://github.com/petehsu/KiroGate/releases/latest/download/kirogate_1.7.1_amd64.deb
+sudo dpkg -i kirogate_1.7.1_amd64.deb
 
 # 运行
-KiroProxy
+KiroGate
 ```
 
 **Fedora/RHEL/CentOS 使用 rpm 包：**
 
 ```bash
-wget https://github.com/petehsu/KiroProxy/releases/latest/download/kiroproxy-1.7.1-1.x86_64.rpm
-sudo rpm -i kiroproxy-1.7.1-1.x86_64.rpm
+wget https://github.com/petehsu/KiroGate/releases/latest/download/kirogate-1.7.1-1.x86_64.rpm
+sudo rpm -i kirogate-1.7.1-1.x86_64.rpm
 
 # 运行
-KiroProxy
+KiroGate
 ```
 
 ### macOS
 
 ```bash
 # Intel Mac
-curl -LO https://github.com/petehsu/KiroProxy/releases/latest/download/KiroProxy-1.7.1-macos-x86_64
-chmod +x KiroProxy-1.7.1-macos-x86_64
-./KiroProxy-1.7.1-macos-x86_64
+curl -LO https://github.com/petehsu/KiroGate/releases/latest/download/KiroGate-1.7.1-macos-x86_64
+chmod +x KiroGate-1.7.1-macos-x86_64
+./KiroGate-1.7.1-macos-x86_64
 
 # 如果提示无法验证开发者，运行：
-xattr -d com.apple.quarantine KiroProxy-1.7.1-macos-x86_64
+xattr -d com.apple.quarantine KiroGate-1.7.1-macos-x86_64
 ```
 
 ### Windows
 
 ```powershell
 # PowerShell 下载
-Invoke-WebRequest -Uri "https://github.com/petehsu/KiroProxy/releases/latest/download/KiroProxy-1.7.1-windows-x86_64.exe" -OutFile "KiroProxy.exe"
+Invoke-WebRequest -Uri "https://github.com/petehsu/KiroGate/releases/latest/download/KiroGate-1.7.1-windows-x86_64.exe" -OutFile "KiroGate.exe"
 
 # 运行
-.\KiroProxy.exe
+.\KiroGate.exe
 
 # 指定端口
-.\KiroProxy.exe 8081
+.\KiroGate.exe 8081
 ```
 
 ---
@@ -149,8 +149,8 @@ brew install python@3.11
 
 ```bash
 # 克隆项目
-git clone https://github.com/petehsu/KiroProxy.git
-cd KiroProxy
+git clone https://github.com/petehsu/KiroGate.git
+cd KiroGate
 
 # 创建虚拟环境（推荐）
 python3 -m venv venv
@@ -172,7 +172,7 @@ python run.py serve -p 8081
 ### 更新到最新版本
 
 ```bash
-cd KiroProxy
+cd KiroGate
 git pull origin main
 pip install -r requirements.txt
 ```
@@ -201,7 +201,7 @@ COPY . .
 EXPOSE 8080
 
 # 数据目录
-VOLUME ["/root/.config/kiro-proxy"]
+VOLUME ["/root/.config/kiro-gate"]
 
 # 启动
 CMD ["python", "run.py"]
@@ -210,8 +210,8 @@ CMD ["python", "run.py"]
 构建并运行：
 
 ```bash
-docker build -t kiro-proxy .
-docker run -d -p 8080:8080 -v kiro-data:/root/.config/kiro-proxy --name kiro-proxy kiro-proxy
+docker build -t kiro-gate .
+docker run -d -p 8080:8080 -v kiro-data:/root/.config/kiro-gate --name kiro-gate kiro-gate
 ```
 
 ### Docker Compose
@@ -221,12 +221,12 @@ docker run -d -p 8080:8080 -v kiro-data:/root/.config/kiro-proxy --name kiro-pro
 ```yaml
 version: '3'
 services:
-  kiro-proxy:
+  kiro-gate:
     build: .
     ports:
       - "8080:8080"
     volumes:
-      - kiro-data:/root/.config/kiro-proxy
+      - kiro-data:/root/.config/kiro-gate
     restart: unless-stopped
 
 volumes:
@@ -247,7 +247,7 @@ docker-compose up -d
 
 ### 方式一：远程登录链接（推荐）
 
-1. 在服务器上启动 KiroProxy
+1. 在服务器上启动 KiroGate
 2. 在本地浏览器打开 `http://服务器IP:8080`
 3. 点击「远程登录链接」按钮
 4. 复制生成的链接，在本地浏览器打开
@@ -258,7 +258,7 @@ docker-compose up -d
 
 **本地电脑：**
 ```bash
-# 运行 KiroProxy 并登录
+# 运行 KiroGate 并登录
 python run.py
 
 # 导出账号
@@ -311,7 +311,7 @@ python run.py accounts scan --auto
 
 ### Linux (systemd)
 
-创建服务文件 `/etc/systemd/system/kiro-proxy.service`：
+创建服务文件 `/etc/systemd/system/kiro-gate.service`：
 
 ```ini
 [Unit]
@@ -321,8 +321,8 @@ After=network.target
 [Service]
 Type=simple
 User=root
-WorkingDirectory=/opt/kiro-proxy
-ExecStart=/opt/kiro-proxy/KiroProxy
+WorkingDirectory=/opt/kiro-gate
+ExecStart=/opt/kiro-gate/KiroGate
 Restart=always
 RestartSec=10
 
@@ -333,12 +333,12 @@ WantedBy=multi-user.target
 **使用预编译二进制：**
 ```bash
 # 创建目录并下载
-sudo mkdir -p /opt/kiro-proxy
-sudo wget -O /opt/kiro-proxy/KiroProxy https://github.com/petehsu/KiroProxy/releases/latest/download/KiroProxy-1.7.1-linux-x86_64
-sudo chmod +x /opt/kiro-proxy/KiroProxy
+sudo mkdir -p /opt/kiro-gate
+sudo wget -O /opt/kiro-gate/KiroGate https://github.com/petehsu/KiroGate/releases/latest/download/KiroGate-1.7.1-linux-x86_64
+sudo chmod +x /opt/kiro-gate/KiroGate
 
 # 创建服务文件
-sudo tee /etc/systemd/system/kiro-proxy.service << 'EOF'
+sudo tee /etc/systemd/system/kiro-gate.service << 'EOF'
 [Unit]
 Description=Kiro API Proxy
 After=network.target
@@ -346,8 +346,8 @@ After=network.target
 [Service]
 Type=simple
 User=root
-WorkingDirectory=/opt/kiro-proxy
-ExecStart=/opt/kiro-proxy/KiroProxy
+WorkingDirectory=/opt/kiro-gate
+ExecStart=/opt/kiro-gate/KiroGate
 Restart=always
 RestartSec=10
 
@@ -357,19 +357,19 @@ EOF
 
 # 启用并启动
 sudo systemctl daemon-reload
-sudo systemctl enable kiro-proxy
-sudo systemctl start kiro-proxy
+sudo systemctl enable kiro-gate
+sudo systemctl start kiro-gate
 
 # 查看状态
-sudo systemctl status kiro-proxy
+sudo systemctl status kiro-gate
 
 # 查看日志
-sudo journalctl -u kiro-proxy -f
+sudo journalctl -u kiro-gate -f
 ```
 
 **使用源码运行：**
 ```bash
-sudo tee /etc/systemd/system/kiro-proxy.service << 'EOF'
+sudo tee /etc/systemd/system/kiro-gate.service << 'EOF'
 [Unit]
 Description=Kiro API Proxy
 After=network.target
@@ -377,8 +377,8 @@ After=network.target
 [Service]
 Type=simple
 User=root
-WorkingDirectory=/opt/KiroProxy
-ExecStart=/opt/KiroProxy/venv/bin/python run.py
+WorkingDirectory=/opt/KiroGate
+ExecStart=/opt/KiroGate/venv/bin/python run.py
 Restart=always
 RestartSec=10
 
@@ -397,7 +397,7 @@ sudo yum install screen  # CentOS
 
 # 创建会话并运行
 screen -S kiro
-./KiroProxy
+./KiroGate
 
 # 按 Ctrl+A D 退出会话（程序继续运行）
 
@@ -413,7 +413,7 @@ sudo yum install tmux  # CentOS
 
 # 创建会话并运行
 tmux new -s kiro
-./KiroProxy
+./KiroGate
 
 # 按 Ctrl+B D 退出会话
 
@@ -425,18 +425,18 @@ tmux attach -t kiro
 
 ```bash
 # 后台运行
-nohup ./KiroProxy > kiro.log 2>&1 &
+nohup ./KiroGate > kiro.log 2>&1 &
 
 # 查看日志
 tail -f kiro.log
 
 # 停止
-pkill -f KiroProxy
+pkill -f KiroGate
 ```
 
 ### macOS (launchd)
 
-创建 `~/Library/LaunchAgents/com.kiro.proxy.plist`：
+创建 `~/Library/LaunchAgents/com.kirogate.plist`：
 
 ```xml
 <?xml version="1.0" encoding="UTF-8"?>
@@ -444,35 +444,35 @@ pkill -f KiroProxy
 <plist version="1.0">
 <dict>
     <key>Label</key>
-    <string>com.kiro.proxy</string>
+    <string>com.kirogate</string>
     <key>ProgramArguments</key>
     <array>
-        <string>/usr/local/bin/KiroProxy</string>
+        <string>/usr/local/bin/KiroGate</string>
     </array>
     <key>RunAtLoad</key>
     <true/>
     <key>KeepAlive</key>
     <true/>
     <key>StandardOutPath</key>
-    <string>/tmp/kiro-proxy.log</string>
+    <string>/tmp/kiro-gate.log</string>
     <key>StandardErrorPath</key>
-    <string>/tmp/kiro-proxy.err</string>
+    <string>/tmp/kiro-gate.err</string>
 </dict>
 </plist>
 ```
 
 ```bash
 # 加载服务
-launchctl load ~/Library/LaunchAgents/com.kiro.proxy.plist
+launchctl load ~/Library/LaunchAgents/com.kirogate.plist
 
 # 启动
-launchctl start com.kiro.proxy
+launchctl start com.kirogate
 
 # 停止
-launchctl stop com.kiro.proxy
+launchctl stop com.kirogate
 
 # 卸载
-launchctl unload ~/Library/LaunchAgents/com.kiro.proxy.plist
+launchctl unload ~/Library/LaunchAgents/com.kirogate.plist
 ```
 
 ### Windows (任务计划程序)
@@ -481,19 +481,19 @@ launchctl unload ~/Library/LaunchAgents/com.kiro.proxy.plist
 
 ```powershell
 # 创建计划任务（开机自启）
-$action = New-ScheduledTaskAction -Execute "C:\KiroProxy\KiroProxy.exe"
+$action = New-ScheduledTaskAction -Execute "C:\KiroGate\KiroGate.exe"
 $trigger = New-ScheduledTaskTrigger -AtStartup
 $principal = New-ScheduledTaskPrincipal -UserId "SYSTEM" -LogonType ServiceAccount
-Register-ScheduledTask -TaskName "KiroProxy" -Action $action -Trigger $trigger -Principal $principal
+Register-ScheduledTask -TaskName "KiroGate" -Action $action -Trigger $trigger -Principal $principal
 
 # 立即启动
-Start-ScheduledTask -TaskName "KiroProxy"
+Start-ScheduledTask -TaskName "KiroGate"
 
 # 停止
-Stop-ScheduledTask -TaskName "KiroProxy"
+Stop-ScheduledTask -TaskName "KiroGate"
 
 # 删除
-Unregister-ScheduledTask -TaskName "KiroProxy" -Confirm:$false
+Unregister-ScheduledTask -TaskName "KiroGate" -Confirm:$false
 ```
 
 **方法二：使用 NSSM 创建 Windows 服务**
@@ -502,14 +502,14 @@ Unregister-ScheduledTask -TaskName "KiroProxy" -Confirm:$false
 2. 解压并运行：
 
 ```cmd
-nssm install KiroProxy C:\KiroProxy\KiroProxy.exe
-nssm start KiroProxy
+nssm install KiroGate C:\KiroGate\KiroGate.exe
+nssm start KiroGate
 
 # 停止
-nssm stop KiroProxy
+nssm stop KiroGate
 
 # 删除
-nssm remove KiroProxy confirm
+nssm remove KiroGate confirm
 ```
 
 **方法三：创建 VBS 启动脚本**
@@ -518,7 +518,7 @@ nssm remove KiroProxy confirm
 
 ```vbscript
 Set WshShell = CreateObject("WScript.Shell")
-WshShell.Run "C:\KiroProxy\KiroProxy.exe", 0, False
+WshShell.Run "C:\KiroGate\KiroGate.exe", 0, False
 ```
 
 将此文件放入启动文件夹：`shell:startup`
@@ -596,7 +596,7 @@ lsof -i :8080  # Linux/macOS
 netstat -ano | findstr :8080  # Windows
 
 # 使用其他端口
-./KiroProxy 8081
+./KiroGate 8081
 ```
 
 ### 防火墙配置
@@ -614,25 +614,25 @@ sudo firewall-cmd --reload
 
 **Windows：**
 ```powershell
-New-NetFirewallRule -DisplayName "KiroProxy" -Direction Inbound -Port 8080 -Protocol TCP -Action Allow
+New-NetFirewallRule -DisplayName "KiroGate" -Direction Inbound -Port 8080 -Protocol TCP -Action Allow
 ```
 
 ### 权限问题
 
 ```bash
 # 如果遇到权限问题
-chmod +x KiroProxy
-sudo chown -R $USER:$USER /opt/kiro-proxy
+chmod +x KiroGate
+sudo chown -R $USER:$USER /opt/kiro-gate
 ```
 
 ### 查看日志
 
 ```bash
 # systemd
-sudo journalctl -u kiro-proxy -f
+sudo journalctl -u kiro-gate -f
 
 # 直接运行时
-./KiroProxy 2>&1 | tee kiro.log
+./KiroGate 2>&1 | tee kiro.log
 ```
 
 ### 更新版本
@@ -640,20 +640,20 @@ sudo journalctl -u kiro-proxy -f
 **预编译二进制：**
 ```bash
 # 停止服务
-sudo systemctl stop kiro-proxy
+sudo systemctl stop kiro-gate
 
 # 下载新版本
-sudo wget -O /opt/kiro-proxy/KiroProxy https://github.com/petehsu/KiroProxy/releases/latest/download/KiroProxy-1.7.1-linux-x86_64
-sudo chmod +x /opt/kiro-proxy/KiroProxy
+sudo wget -O /opt/kiro-gate/KiroGate https://github.com/petehsu/KiroGate/releases/latest/download/KiroGate-1.7.1-linux-x86_64
+sudo chmod +x /opt/kiro-gate/KiroGate
 
 # 启动服务
-sudo systemctl start kiro-proxy
+sudo systemctl start kiro-gate
 ```
 
 **源码方式：**
 ```bash
-cd /opt/KiroProxy
+cd /opt/KiroGate
 git pull origin main
 pip install -r requirements.txt
-sudo systemctl restart kiro-proxy
+sudo systemctl restart kiro-gate
 ```

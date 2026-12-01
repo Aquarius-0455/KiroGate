@@ -2,7 +2,7 @@
 
 ## Multi-Protocol Support
 
-Kiro Proxy supports three major AI API protocols:
+KiroGate supports three major AI API protocols:
 
 | Protocol | Endpoint | Compatible Clients |
 |------|------|------------|
@@ -142,7 +142,7 @@ Proxy has built-in strategies to handle this:
 
 ### Auto Save
 
-Account configuration auto-saves to `~/.kiro-proxy/config.json`:
+Account configuration auto-saves to `~/.kiro-gate/config.json`:
 
 - Account list and states
 - Enable/disable settings

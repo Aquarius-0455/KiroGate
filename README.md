@@ -1,11 +1,11 @@
 <p align="center">
-  <img src="assets/icon.svg" width="80" height="96" alt="Kiro Proxy">
+  <img src="assets/icon.svg" width="80" height="96" alt="KiroGate">
 </p>
 
-<h1 align="center">Kiro API Proxy</h1>
+<h1 align="center">KiroGate</h1>
 
 <p align="center">
-  Kiro IDE API 反向代理服务器，支持多账号轮询、Token 自动刷新、配额管理
+  Kiro IDE API Gateway，支持多账号轮询、Token 自动刷新、配额管理
 </p>
 
 <p align="center">
@@ -159,8 +159,8 @@ Input is too long. (CONTENT_LENGTH_EXCEEDS_THRESHOLD)
 
 ```bash
 # 克隆项目
-git clone https://github.com/yourname/kiro-proxy.git
-cd kiro-proxy
+git clone https://github.com/yourname/kiro-gate.git
+cd kiro-gate
 
 # 创建虚拟环境
 python -m venv venv
@@ -228,7 +228,7 @@ python run.py status                     # 查看状态
 ### Claude Code 配置
 
 ```
-名称: Kiro Proxy
+名称: KiroGate
 API Key: any
 Base URL: http://localhost:8080
 模型: claude-sonnet-4.5
@@ -289,7 +289,7 @@ base_url = "http://localhost:8080/v1"
 ## 项目结构
 
 ```
-kiro_proxy/
+kiro_gate/
 ├── main.py                    # FastAPI 应用入口
 ├── config.py                  # 全局配置
 ├── converters.py              # 协议转换
