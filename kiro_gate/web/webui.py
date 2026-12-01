@@ -404,9 +404,9 @@ unset ANTHROPIC_BASE_URL ANTHROPIC_AUTH_TOKEN CLAUDE_CODE_DISABLE_NONESSENTIAL_T
     <table>
       <thead><tr><th>Kiro 模型</th><th>能力</th><th>可用名称</th></tr></thead>
       <tbody>
-        <tr><td><code>claude-sonnet-4.5</code></td><td>⭐⭐⭐⭐ 默认</td><td>gpt-4o, gpt-4, claude-3-5-sonnet-*, sonnet, gemini-1.5-pro</td></tr>
-        <tr><td><code>claude-haiku-4.5</code></td><td>⚡ 快速</td><td>gpt-4o-mini, gpt-3.5-turbo, haiku</td></tr>
-        <tr><td><code>claude-opus-4.5</code></td><td>⭐⭐⭐⭐⭐ 最强</td><td>o1, o1-preview, opus</td></tr>
+        <tr><td><code>claude-sonnet-4.5</code></td><td>⭐⭐⭐⭐ 默认</td><td>sonnet, gpt-4o, gpt-4, o1-mini, claude-3-5-sonnet-*, gemini-1.5-pro, gemini-2.0-flash</td></tr>
+        <tr><td><code>claude-haiku-4.5</code></td><td>⚡ 快速</td><td>haiku, gpt-4o-mini, gpt-3.5-turbo, claude-3-5-haiku-*</td></tr>
+        <tr><td><code>claude-opus-4.5</code></td><td>⭐⭐⭐⭐⭐ 最强</td><td>opus, o1, o1-preview, claude-3-opus-*, gemini-2.0-flash-thinking</td></tr>
         <tr><td><code>auto</code></td><td>🤖 自动</td><td>auto</td></tr>
       </tbody>
     </table>
@@ -1803,7 +1803,7 @@ function _(key) {{ return I18N[key] || key; }}
 <body>
 <div class="container">
 {html_body}
-<div class="footer">KiroGate v2.12 · Powered by Kiro API</div>
+<div class="footer">KiroGate v2.12.51522 · Powered by Kiro API</div>
 </div>
 <script>
 {js_i18n}
@@ -1828,7 +1828,7 @@ HTML_PAGE = get_html_page() if False else f'''<!DOCTYPE html>
 <body>
 <div class="container">
 {HTML_BODY}
-<div class="footer">KiroGate v2.12 · Powered by Kiro API</div>
+<div class="footer">KiroGate v2.12.51522 · Powered by Kiro API</div>
 </div>
 <script>
 {JS_SCRIPTS}

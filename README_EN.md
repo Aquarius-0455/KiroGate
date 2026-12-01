@@ -2,10 +2,10 @@
   <img src="assets/icon.svg" width="80" height="96" alt="KiroGate">
 </p>
 
-<h1 align="center">Kiro API Proxy</h1>
+<h1 align="center">KiroGate</h1>
 
 <p align="center">
-  Kiro IDE API reverse proxy server with multi-account rotation, auto token refresh, and quota management
+  Kiro IDE API Gateway with multi-account rotation, auto token refresh, and quota management
 </p>
 
 <p align="center">
@@ -22,9 +22,9 @@
 
 ---
 
-> **📢 v1.7.2 Update**
+> **📢 v2.12.51522 Update**
 > 
-> Full multi-language support! The WebUI now supports **English** and **Chinese**. Select your language in the launcher or settings.
+> Project renamed from KiroProxy to KiroGate. Full multi-language support! The WebUI now supports **English** and **Chinese**.
 
 ## Features
 
@@ -38,23 +38,20 @@
 - **Web UI** - Clean management interface with monitoring, logs, and settings
 - **Multi-Language UI** - Full English and Chinese interface support
 
-### v1.7.2 New Features
+### v2.12.51522 Features
+- **Project Rename** - From KiroProxy to KiroGate
 - **Multi-Language Support** - Complete English WebUI and documentation
 - **Bilingual Launcher** - Port/Language settings with clear Start button
 - **English Help Docs** - All 5 documentation files translated
-
-### v1.7.1 Features
 - **Windows Support Enhancement** - Registry browser detection + PATH fallback
-- **Packaging Fix** - PyInstaller correctly loads icons and embedded docs
-- **Token Scanning Stability** - Windows path encoding fixes
-
-### v1.6.x Features
 - **CLI Tools** - Manage accounts on headless servers
 - **Remote Login Link** - Complete auth on browser machine, token syncs automatically
 - **Account Import/Export** - Migrate account configs across machines
 - **Codex CLI Support** - Full OpenAI Responses API (`/v1/responses`)
 - **Rate Limiting** - Reduce account ban risk with request frequency limits
 - **History Management** - 4 strategies to handle conversation length limits
+- **Usage Query** - Check account quota usage
+- **Traffic Monitoring** - Complete LLM request monitoring with search, filter, export
 
 ## Tool Calling Support
 
@@ -79,7 +76,7 @@ Kiro API has input length limits. Long conversations will return:
 Input is too long. (CONTENT_LENGTH_EXCEEDS_THRESHOLD)
 ```
 
-#### Automatic Handling (v1.6.0+)
+#### Automatic Handling (v2.12+)
 
 Built-in history management in Settings page:
 

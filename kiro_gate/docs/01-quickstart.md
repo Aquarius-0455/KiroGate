@@ -126,10 +126,10 @@ Kiro 支持以下模型，你可以使用 Kiro 原生名称或映射名称：
 
 | Kiro 模型 | 能力 | 可用名称（任选其一） |
 |-----------|------|---------------------|
-| `claude-sonnet-4.5` | ⭐⭐⭐⭐ 默认 | `claude-sonnet-4.5`, `gpt-4o`, `gpt-4`, `gpt-4-turbo`, `claude-3-5-sonnet-20241022`, `claude-3-5-sonnet-latest`, `sonnet`, `gemini-1.5-pro` |
+| `claude-sonnet-4.5` | ⭐⭐⭐⭐ 默认 | `sonnet`, `gpt-4o`, `gpt-4`, `gpt-4-turbo`, `o1-mini`, `claude-3-5-sonnet-*`, `claude-3-sonnet-*`, `gemini-1.5-pro`, `gemini-1.5-flash`, `gemini-2.0-flash` |
+| `claude-haiku-4.5` | ⚡ 快速，适合简单任务 | `haiku`, `gpt-4o-mini`, `gpt-3.5-turbo`, `claude-3-5-haiku-*`, `claude-3-haiku-*` |
+| `claude-opus-4.5` | ⭐⭐⭐⭐⭐ 最强，适合复杂任务 | `opus`, `o1`, `o1-preview`, `claude-3-opus-*`, `claude-4-opus`, `gemini-2.0-flash-thinking` |
 | `auto` | 🤖 自动选择 | `auto` |
-| `claude-haiku-4.5` | ⚡ 快速，适合简单任务 | `gpt-4o-mini`, `gpt-3.5-turbo`, `claude-3-5-haiku-20241022`, `haiku` |
-| `claude-opus-4.5` | ⭐⭐⭐⭐⭐ 最强，适合高难度任务 | `o1`, `o1-preview`, `claude-3-opus-20240229`, `opus` |
 
 ### 各客户端推荐配置
 

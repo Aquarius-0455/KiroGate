@@ -11,7 +11,7 @@
 1. Confirm proxy is running
    ```bash
    python run.py
-   # Should see: Kiro API Proxy v1.7.1
+   # Should see: KiroGate v2.12.51522
    #             http://localhost:8080
    ```
 

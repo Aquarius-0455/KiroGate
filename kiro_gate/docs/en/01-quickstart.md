@@ -113,9 +113,18 @@ Any client supporting OpenAI or Anthropic API can be used:
 
 | Kiro Model | Capability | Available Names |
 |-----------|------|---------------------|
-| `claude-sonnet-4.5` | ⭐⭐⭐⭐ Default | `claude-sonnet-4.5`, `gpt-4o`, `gpt-4`, `sonnet`, `gemini-1.5-pro` |
+| `claude-sonnet-4.5` | ⭐⭐⭐⭐ Default | `sonnet`, `gpt-4o`, `gpt-4`, `gpt-4-turbo`, `o1-mini`, `claude-3-5-sonnet-*`, `claude-3-sonnet-*`, `gemini-1.5-pro`, `gemini-1.5-flash`, `gemini-2.0-flash` |
+| `claude-haiku-4.5` | ⚡ Fast | `haiku`, `gpt-4o-mini`, `gpt-3.5-turbo`, `claude-3-5-haiku-*`, `claude-3-haiku-*` |
+| `claude-opus-4.5` | ⭐⭐⭐⭐⭐ Strongest | `opus`, `o1`, `o1-preview`, `claude-3-opus-*`, `claude-4-opus`, `gemini-2.0-flash-thinking` |
 | `auto` | 🤖 Auto | `auto` |
-| `claude-haiku-4.5` | ⚡ Fast | `gpt-4o-mini`, `gpt-3.5-turbo`, `haiku` |
-| `claude-opus-4.5` | ⭐⭐⭐⭐⭐ Strongest | `o1`, `o1-preview`, `opus` |
+
+### Recommended Configuration by Client
+
+| Client | Recommended Model | Actual Model Used |
+|--------|-----------|---------|
+| Claude Code | `claude-sonnet-4.5` or `auto` | Kiro native model name |
+| Codex CLI | `gpt-4o` | Maps to claude-sonnet-4.5 |
+| Gemini CLI | `gemini-1.5-pro` | Maps to claude-sonnet-4.5 |
+| Other OpenAI clients | `gpt-4o` | Maps to claude-sonnet-4.5 |
 
 > 💡 **Tip**: Use the default `claude-sonnet-4.5`, or let `auto` choose a model.

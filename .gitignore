@@ -11,7 +11,7 @@ build/
 dist/
 release/
 *.spec
-!KiroProxy.spec
+!KiroGate.spec
 
 # IDE
 .idea/

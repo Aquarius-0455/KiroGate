@@ -22,31 +22,31 @@
 
 ```bash
 # 下载最新版本
-wget https://github.com/petehsu/KiroGate/releases/latest/download/KiroGate-1.7.1-linux-x86_64
+wget https://github.com/petehsu/KiroGate/releases/latest/download/KiroGate-linux-x86_64
 
 # 添加执行权限
-chmod +x KiroGate-1.7.1-linux-x86_64
+chmod +x KiroGate-linux-x86_64
 
 # 运行
-./KiroGate-1.7.1-linux-x86_64
+./KiroGate-linux-x86_64
 
 # 指定端口
-./KiroGate-1.7.1-linux-x86_64 8081
+./KiroGate-linux-x86_64 8081
 ```
 
 **使用 curl 下载：**
 
 ```bash
-curl -LO https://github.com/petehsu/KiroGate/releases/latest/download/KiroGate-1.7.1-linux-x86_64
-chmod +x KiroGate-1.7.1-linux-x86_64
-./KiroGate-1.7.1-linux-x86_64
+curl -LO https://github.com/petehsu/KiroGate/releases/latest/download/KiroGate-linux-x86_64
+chmod +x KiroGate-linux-x86_64
+./KiroGate-linux-x86_64
 ```
 
 **Debian/Ubuntu 使用 deb 包：**
 
 ```bash
-wget https://github.com/petehsu/KiroGate/releases/latest/download/kirogate_1.7.1_amd64.deb
-sudo dpkg -i kirogate_1.7.1_amd64.deb
+wget https://github.com/petehsu/KiroGate/releases/latest/download/kirogate_amd64.deb
+sudo dpkg -i kirogate_amd64.deb
 
 # 运行
 KiroGate
@@ -55,8 +55,8 @@ KiroGate
 **Fedora/RHEL/CentOS 使用 rpm 包：**
 
 ```bash
-wget https://github.com/petehsu/KiroGate/releases/latest/download/kirogate-1.7.1-1.x86_64.rpm
-sudo rpm -i kirogate-1.7.1-1.x86_64.rpm
+wget https://github.com/petehsu/KiroGate/releases/latest/download/kirogate-1.x86_64.rpm
+sudo rpm -i kirogate-1.x86_64.rpm
 
 # 运行
 KiroGate
@@ -66,19 +66,19 @@ KiroGate
 
 ```bash
 # Intel Mac
-curl -LO https://github.com/petehsu/KiroGate/releases/latest/download/KiroGate-1.7.1-macos-x86_64
-chmod +x KiroGate-1.7.1-macos-x86_64
-./KiroGate-1.7.1-macos-x86_64
+curl -LO https://github.com/petehsu/KiroGate/releases/latest/download/KiroGate-macos-x86_64
+chmod +x KiroGate-macos-x86_64
+./KiroGate-macos-x86_64
 
 # 如果提示无法验证开发者，运行：
-xattr -d com.apple.quarantine KiroGate-1.7.1-macos-x86_64
+xattr -d com.apple.quarantine KiroGate-macos-x86_64
 ```
 
 ### Windows
 
 ```powershell
 # PowerShell 下载
-Invoke-WebRequest -Uri "https://github.com/petehsu/KiroGate/releases/latest/download/KiroGate-1.7.1-windows-x86_64.exe" -OutFile "KiroGate.exe"
+Invoke-WebRequest -Uri "https://github.com/petehsu/KiroGate/releases/latest/download/KiroGate-windows-x86_64.exe" -OutFile "KiroGate.exe"
 
 # 运行
 .\KiroGate.exe
@@ -334,7 +334,7 @@ WantedBy=multi-user.target
 ```bash
 # 创建目录并下载
 sudo mkdir -p /opt/kiro-gate
-sudo wget -O /opt/kiro-gate/KiroGate https://github.com/petehsu/KiroGate/releases/latest/download/KiroGate-1.7.1-linux-x86_64
+sudo wget -O /opt/kiro-gate/KiroGate https://github.com/petehsu/KiroGate/releases/latest/download/KiroGate-linux-x86_64
 sudo chmod +x /opt/kiro-gate/KiroGate
 
 # 创建服务文件
@@ -643,7 +643,7 @@ sudo journalctl -u kiro-gate -f
 sudo systemctl stop kiro-gate
 
 # 下载新版本
-sudo wget -O /opt/kiro-gate/KiroGate https://github.com/petehsu/KiroGate/releases/latest/download/KiroGate-1.7.1-linux-x86_64
+sudo wget -O /opt/kiro-gate/KiroGate https://github.com/petehsu/KiroGate/releases/latest/download/KiroGate-linux-x86_64
 sudo chmod +x /opt/kiro-gate/KiroGate
 
 # 启动服务

@@ -21,35 +21,35 @@ Simplest method, no dependencies required.
 
 ```bash
 # Download latest version
-wget https://github.com/petehsu/KiroGate/releases/latest/download/KiroGate-1.7.1-linux-x86_64
+wget https://github.com/petehsu/KiroGate/releases/latest/download/KiroGate-linux-x86_64
 
 # Add execute permission
-chmod +x KiroGate-1.7.1-linux-x86_64
+chmod +x KiroGate-linux-x86_64
 
 # Run
-./KiroGate-1.7.1-linux-x86_64
+./KiroGate-linux-x86_64
 
 # Specify port
-./KiroGate-1.7.1-linux-x86_64 8081
+./KiroGate-linux-x86_64 8081
 ```
 
 ### macOS
 
 ```bash
 # Intel Mac
-curl -LO https://github.com/petehsu/KiroGate/releases/latest/download/KiroGate-1.7.1-macos-x86_64
-chmod +x KiroGate-1.7.1-macos-x86_64
-./KiroGate-1.7.1-macos-x86_64
+curl -LO https://github.com/petehsu/KiroGate/releases/latest/download/KiroGate-macos-x86_64
+chmod +x KiroGate-macos-x86_64
+./KiroGate-macos-x86_64
 
 # If prompted about unverified developer:
-xattr -d com.apple.quarantine KiroGate-1.7.1-macos-x86_64
+xattr -d com.apple.quarantine KiroGate-macos-x86_64
 ```
 
 ### Windows
 
 ```powershell
 # PowerShell download
-Invoke-WebRequest -Uri "https://github.com/petehsu/KiroGate/releases/latest/download/KiroGate-1.7.1-windows-x86_64.exe" -OutFile "KiroGate.exe"
+Invoke-WebRequest -Uri "https://github.com/petehsu/KiroGate/releases/latest/download/KiroGate-windows-x86_64.exe" -OutFile "KiroGate.exe"
 
 # Run
 .\KiroGate.exe
