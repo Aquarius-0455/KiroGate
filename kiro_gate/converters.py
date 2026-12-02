@@ -17,6 +17,39 @@ from typing import List, Dict, Any, Tuple, Optional
 # 常量
 MAX_TOOLS = 50
 MAX_TOOL_DESCRIPTION_LENGTH = 500
+MAX_TOOL_NAME_LENGTH = 64  # Kiro 后端限制，超出会直接 400（参考 kirocc v0.0.10 / CCR）
+EMPTY_TOOL_RESULT = "(empty result)"
+
+
+def shorten_tool_name(name: str) -> str:
+    """把超过 64 字符的工具名压缩成 name[:50] + "_" + sha256[:13]（共 64 字符）。
+
+    确定性映射：同一个名字永远得到同一个短名，所以工具定义和历史里的 toolUses 会保持一致。
+    """
+    if not name or len(name) <= MAX_TOOL_NAME_LENGTH:
+        return name
+    digest = hashlib.sha256(name.encode("utf-8")).hexdigest()[:13]
+    return f"{name[:50]}_{digest}"
+
+
+def build_tool_name_map(tools: Optional[List[dict]]) -> Dict[str, str]:
+    """短名 -> 原名，用于把 Kiro 返回的 tool_use 名字还原给客户端。"""
+    mapping = {}
+    for tool in tools or []:
+        name = tool.get("name") or (tool.get("function") or {}).get("name") or ""
+        short = shorten_tool_name(name)
+        if short != name:
+            mapping[short] = name
+    return mapping
+
+
+def restore_tool_names(tool_uses: List[dict], name_map: Dict[str, str]) -> List[dict]:
+    """原地把 tool_uses 里的短名换回原名。"""
+    if name_map:
+        for tu in tool_uses or []:
+            if tu.get("name") in name_map:
+                tu["name"] = name_map[tu["name"]]
+    return tool_uses
 
 
 def generate_session_id(messages: list) -> str:
@@ -131,7 +164,7 @@ def convert_anthropic_tools_to_kiro(tools: List[dict]) -> List[dict]:
         
         kiro_tools.append({
             "toolSpecification": {
-                "name": name,
+                "name": shorten_tool_name(name),
                 "description": description,
                 "inputSchema": {
                     "json": input_schema
@@ -301,7 +334,7 @@ def convert_anthropic_messages_to_kiro(messages: List[dict], system="") -> Tuple
                         status = "error" if block.get("is_error") else "success"
                         
                         tool_results.append({
-                            "content": [{"text": str(tr_content)}],
+                            "content": [{"text": str(tr_content) if str(tr_content).strip() else EMPTY_TOOL_RESULT}],
                             "status": status,
                             "toolUseId": block.get("tool_use_id", "")
                         })
@@ -363,7 +396,7 @@ def convert_anthropic_messages_to_kiro(messages: List[dict], system="") -> Tuple
                         if block.get("type") == "tool_use":
                             tool_uses.append({
                                 "toolUseId": block.get("id", ""),
-                                "name": block.get("name", ""),
+                                "name": shorten_tool_name(block.get("name", "")),
                                 "input": block.get("input", {})
                             })
                         elif block.get("type") == "text":
@@ -460,7 +493,7 @@ def convert_openai_tools_to_kiro(tools: List[dict]) -> List[dict]:
         
         kiro_tools.append({
             "toolSpecification": {
-                "name": name,
+                "name": shorten_tool_name(name),
                 "description": description,
                 "inputSchema": {
                     "json": parameters
@@ -598,7 +631,7 @@ def convert_openai_messages_to_kiro(
                 
                 tool_uses.append({
                     "toolUseId": tc.get("id", ""),
-                    "name": func.get("name", ""),
+                    "name": shorten_tool_name(func.get("name", "")),
                     "input": args
                 })
             
@@ -730,7 +763,7 @@ def convert_gemini_tools_to_kiro(tools: List[dict]) -> List[dict]:
             
             kiro_tools.append({
                 "toolSpecification": {
-                    "name": name,
+                    "name": shorten_tool_name(name),
                     "description": description,
                     "inputSchema": {
                         "json": parameters
@@ -793,7 +826,7 @@ def convert_gemini_contents_to_kiro(
                 fc = part["functionCall"]
                 tool_calls.append({
                     "toolUseId": fc.get("name", "") + "_" + str(i),  # Gemini 没有 ID，生成一个
-                    "name": fc.get("name", ""),
+                    "name": shorten_tool_name(fc.get("name", "")),
                     "input": fc.get("args", {})
                 })
             elif "functionResponse" in part:

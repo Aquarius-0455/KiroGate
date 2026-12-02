@@ -14,6 +14,7 @@ from ..core.state import RequestLog
 from ..core.history_manager import HistoryManager, get_history_config, is_content_length_error
 from ..core.error_handler import classify_error, ErrorType, format_error_log
 from ..core.rate_limiter import get_rate_limiter
+from ..core.upstream import post_kiro, UpstreamError
 from ..kiro_api import build_headers, build_kiro_request, parse_event_stream, is_quota_exceeded_error
 from ..converters import generate_session_id, convert_openai_messages_to_kiro, extract_images_from_content
 
@@ -123,128 +124,44 @@ async def handle_chat_completions(request: Request):
     current_account = account
     max_retries = 2
     
-    for retry in range(max_retries + 1):
-        try:
-            async with httpx.AsyncClient(verify=False, timeout=120) as client:
-                resp = await client.post(KIRO_API_URL, json=kiro_request, headers=headers)
-                status_code = resp.status_code
-                
-                # 处理配额超限
-                if resp.status_code == 429 or is_quota_exceeded_error(resp.status_code, resp.text):
-                    current_account.mark_quota_exceeded("Rate limited")
-                    
-                    # 尝试切换账号
-                    next_account = state.get_next_available_account(current_account.id)
-                    if next_account and retry < max_retries:
-                        print(f"[OpenAI] 配额超限，切换账号: {current_account.id} -> {next_account.id}")
-                        current_account = next_account
-                        token = current_account.get_token()
-                        creds = current_account.get_credentials()
-                        headers = build_headers(
-                            token,
-                            machine_id=current_account.get_machine_id(),
-                            profile_arn=creds.profile_arn if creds else None,
-                            client_id=creds.client_id if creds else None
-                        )
-                        continue
-                    
-                    raise HTTPException(429, "All accounts rate limited")
-                
-                # 处理可重试的服务端错误
-                if is_retryable_error(resp.status_code):
-                    if retry < max_retries:
-                        print(f"[OpenAI] 服务端错误 {resp.status_code}，重试 {retry + 1}/{max_retries}")
-                        await asyncio.sleep(0.5 * (2 ** retry))
-                        continue
-                    raise HTTPException(resp.status_code, f"Server error after {max_retries} retries")
-                
-                if resp.status_code != 200:
-                    error_msg = resp.text
-                    print(f"[OpenAI] Kiro API error {resp.status_code}: {resp.text[:500]}")
-                    
-                    # 使用统一的错误处理
-                    error = classify_error(resp.status_code, error_msg)
-                    print(format_error_log(error, current_account.id))
-                    
-                    # 账号封禁 - 禁用账号
-                    if error.should_disable_account:
-                        current_account.enabled = False
-                        from ..credential import CredentialStatus
-                        current_account.status = CredentialStatus.SUSPENDED
-                        print(f"[OpenAI] 账号 {current_account.id} 已被禁用 (封禁)")
-                    
-                    # 配额超限 - 标记冷却
-                    if error.type == ErrorType.RATE_LIMITED:
-                        current_account.mark_quota_exceeded(error_msg[:100])
-                    
-                    # 尝试切换账号
-                    if error.should_switch_account:
-                        next_account = state.get_next_available_account(current_account.id)
-                        if next_account and retry < max_retries:
-                            print(f"[OpenAI] 切换账号: {current_account.id} -> {next_account.id}")
-                            current_account = next_account
-                            headers["Authorization"] = f"Bearer {current_account.get_token()}"
-                            continue
-                    
-                    # 检查是否为内容长度超限错误，尝试截断重试
-                    if error.type == ErrorType.CONTENT_TOO_LONG:
-                        history_chars, user_chars, total_chars = history_manager.estimate_request_chars(
-                            history, user_content
-                        )
-                        print(f"[OpenAI] 内容长度超限: history={history_chars} chars, user={user_chars} chars, total={total_chars} chars")
-                        truncated_history, should_retry = await history_manager.handle_length_error_async(
-                            history, retry, call_summary
-                        )
-                        if should_retry:
-                            print(f"[OpenAI] 内容长度超限，{history_manager.truncate_info}")
-                            history = truncated_history
-                            kiro_request = build_kiro_request(
-                                user_content, model, history,
-                                images=images,
-                                tools=kiro_tools if kiro_tools else None,
-                                tool_results=tool_results if tool_results else None,
-                                profile_arn=creds.profile_arn if creds else None
-                            )
-                            continue
-                        else:
-                            print(f"[OpenAI] 内容长度超限但未重试: retry={retry}/{max_retries}")
-                    
-                    raise HTTPException(resp.status_code, error.user_message)
-                
-                content = parse_event_stream(resp.content)
-                current_account.request_count += 1
-                current_account.last_used = time.time()
-                get_rate_limiter().record_request(current_account.id)
-                break
-                
-        except HTTPException:
-            raise
-        except httpx.TimeoutException:
-            error_msg = "Request timeout"
-            status_code = 408
-            if retry < max_retries:
-                print(f"[OpenAI] 请求超时，重试 {retry + 1}/{max_retries}")
-                await asyncio.sleep(0.5 * (2 ** retry))
-                continue
-            raise HTTPException(408, "Request timeout after retries")
-        except httpx.ConnectError:
-            error_msg = "Connection error"
-            status_code = 502
-            if retry < max_retries:
-                print(f"[OpenAI] 连接错误，重试 {retry + 1}/{max_retries}")
-                await asyncio.sleep(0.5 * (2 ** retry))
-                continue
-            raise HTTPException(502, "Connection error after retries")
-        except Exception as e:
-            error_msg = str(e)
-            status_code = 500
-            # 检查是否为可重试的网络错误
-            if is_retryable_error(None, e) and retry < max_retries:
-                print(f"[OpenAI] 网络错误，重试 {retry + 1}/{max_retries}: {type(e).__name__}")
-                await asyncio.sleep(0.5 * (2 ** retry))
-                continue
-            raise HTTPException(500, str(e))
-    
+    async def on_too_long(attempt: int):
+        nonlocal history
+        truncated, should_retry = await history_manager.handle_length_error_async(history, attempt, call_summary)
+        if not should_retry:
+            return None
+        print(f"[OpenAI] 内容长度超限，{history_manager.truncate_info}")
+        history = truncated
+        cur_creds = current_account.get_credentials()
+        return build_kiro_request(
+            user_content, model, history,
+            images=images,
+            tools=kiro_tools if kiro_tools else None,
+            tool_results=tool_results if tool_results else None,
+            profile_arn=cur_creds.profile_arn if cur_creds else None
+        )
+
+    try:
+        resp, current_account = await post_kiro(
+            kiro_request, headers, current_account, "OpenAI", KIRO_API_URL,
+            timeout=120, on_content_too_long=on_too_long,
+        )
+    except UpstreamError as ue:
+        duration = (time.time() - start_time) * 1000
+        state.add_log(RequestLog(
+            id=log_id, timestamp=time.time(), method="POST", path="/v1/chat/completions",
+            model=model, account_id=current_account.id if current_account else None,
+            status=ue.status, duration_ms=duration, error=ue.message
+        ))
+        stats_manager.record_request(
+            account_id=current_account.id if current_account else "unknown",
+            model=model, success=False, latency_ms=duration
+        )
+        raise HTTPException(ue.status, ue.message, headers=ue.headers())
+
+    content = parse_event_stream(resp.content)
+    current_account.request_count += 1
+    current_account.last_used = time.time()
+    get_rate_limiter().record_request(current_account.id)
     # 记录日志
     duration = (time.time() - start_time) * 1000
     state.add_log(RequestLog(

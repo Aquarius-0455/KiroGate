@@ -16,6 +16,9 @@ from ..core.state import RequestLog
 from ..core.history_manager import HistoryManager, get_history_config
 from ..core.error_handler import classify_error, ErrorType, format_error_log
 from ..core.rate_limiter import get_rate_limiter
+from ..core.upstream import KiroRetry, UpstreamError, post_kiro
+from ..converters import shorten_tool_name, build_tool_name_map, restore_tool_names
+from ..stream_utils import EventStreamDecoder, text_from_event, estimate_responses_input_tokens, estimate_output_tokens
 from ..kiro_api import build_headers, build_kiro_request, parse_event_stream, parse_event_stream_full, is_quota_exceeded_error
 
 
@@ -153,7 +156,7 @@ def _convert_responses_input_to_kiro(input_data, instructions: str = None):
             
             tool_use = {
                 "toolUseId": item.get("call_id", ""),
-                "name": item.get("name", ""),
+                "name": shorten_tool_name(item.get("name", "")),
                 "input": args
             }
             
@@ -338,7 +341,7 @@ def _convert_tools_to_kiro(tools: list) -> list:
         # 转换为 Kiro 格式
         kiro_tools.append({
             "toolSpecification": {
-                "name": name,
+                "name": shorten_tool_name(name),
                 "description": description or f"Tool: {name}",
                 "inputSchema": {
                     "json": parameters
@@ -515,24 +518,70 @@ async def handle_responses(request: Request):
                 del ctx["tools"]
         print(f"[Responses] Kiro request structure: {json.dumps(debug_request, indent=2)}")
     
+    tool_name_map = build_tool_name_map(tools)
+    # 按客户端实际发送的内容估算，Codex 据此判断上下文占用和自动压缩
+    input_tokens = estimate_responses_input_tokens(input_data, instructions, tools)
+
+    async def on_too_long(attempt: int):
+        nonlocal history
+        truncated, should_retry = await history_manager.handle_length_error_async(history, attempt, api_caller)
+        if not should_retry:
+            return None
+        print(f"[Responses] 内容长度超限，{history_manager.truncate_info}")
+        history = truncated
+        return build_kiro_request(
+            user_content, model, history,
+            tools=kiro_tools,
+            images=images,
+            tool_results=tool_results if tool_results else None,
+            profile_arn=creds.profile_arn if creds else None
+        )
+
     if stream:
-        return await _handle_stream(kiro_request, headers, account, model, log_id, start_time)
-    
+        return await _handle_stream(kiro_request, headers, account, model, log_id, start_time, tool_name_map, on_too_long, input_tokens)
+
     # 非流式
-    async with httpx.AsyncClient(verify=False, timeout=120) as client:
-        resp = await client.post(KIRO_API_URL, json=kiro_request, headers=headers)
-        if resp.status_code != 200:
-            raise HTTPException(resp.status_code, resp.text)
-        
-        result = parse_event_stream_full(resp.content)
-        account.request_count += 1
-        account.last_used = time.time()
-        get_rate_limiter().record_request(account.id)
-        
-        return _build_response(result, model, log_id)
+    try:
+        resp, used_account = await post_kiro(
+            kiro_request, headers, account, "Responses", KIRO_API_URL,
+            timeout=120, on_content_too_long=on_too_long,
+        )
+    except UpstreamError as ue:
+        return _openai_error_response(ue)
+
+    result = parse_event_stream_full(resp.content)
+    restore_tool_names(result.get("tool_uses"), tool_name_map)
+    used_account.request_count += 1
+    used_account.last_used = time.time()
+    get_rate_limiter().record_request(used_account.id)
+
+    return _build_response(result, model, log_id, input_tokens)
 
 
-def _build_response(result: dict, model: str, response_id: str) -> dict:
+def _openai_error_code(ue: UpstreamError) -> str:
+    if ue.status == 429:
+        return "rate_limit_exceeded"
+    if "too long" in ue.message.lower() or "context_length" in ue.message.lower():
+        return "context_length_exceeded"
+    if ue.status == 402:
+        return "insufficient_quota"
+    if ue.status in (401, 403):
+        return "authentication_error"
+    return "server_error" if ue.status >= 500 else "invalid_request_error"
+
+
+def _openai_error_response(ue: UpstreamError):
+    """OpenAI 格式的错误响应，带真实状态码和 retry-after（Codex 据此退避重试）。"""
+    from fastapi.responses import JSONResponse
+    print(f"[Responses] 返回 HTTP {ue.status}: {ue.message[:200]}")
+    return JSONResponse(
+        status_code=ue.status,
+        content={"error": {"message": ue.message, "type": ue.err_type, "code": _openai_error_code(ue)}},
+        headers=ue.headers(),
+    )
+
+
+def _build_response(result: dict, model: str, response_id: str, input_tokens: int = 0) -> dict:
     """构建非流式响应"""
     text = "".join(result.get("content", []))
     output = []
@@ -561,11 +610,11 @@ def _build_response(result: dict, model: str, response_id: str) -> dict:
         "status": "completed",
         "model": model,
         "output": output,
-        "usage": {"input_tokens": 0, "output_tokens": 0, "total_tokens": 0}
+        "usage": _usage(input_tokens, estimate_output_tokens(text, result.get("tool_uses")))
     }
 
 
-async def _handle_stream(kiro_request, headers, account, model, log_id, start_time):
+async def _handle_stream(kiro_request, headers, account, model, log_id, start_time, tool_name_map=None, on_too_long=None, input_tokens=0):
     """流式处理 - Codex 期望的 SSE 格式"""
     
     # 保存完整请求用于调试
@@ -586,146 +635,115 @@ async def _handle_stream(kiro_request, headers, account, model, log_id, start_ti
         error_occurred = False
         
         print(f"[Responses] Request: model={model}, log_id={log_id}")
-        
-        try:
-            async with httpx.AsyncClient(verify=False, timeout=300) as client:
-                async with client.stream("POST", KIRO_API_URL, json=kiro_request, headers=headers) as response:
-                    
-                    if response.status_code != 200:
-                        error_text = await response.aread()
-                        error_msg = error_text.decode()[:500]
-                        print(f"[Responses] Kiro error: {response.status_code} - {error_msg[:200]}")
-                        
-                        # 打印更多调试信息
-                        if response.status_code == 400:
-                            cs = kiro_request.get("conversationState", {})
-                            hist = cs.get("history", [])
-                            print(f"[Responses] 400 Debug: history_len={len(hist)}")
-                            if hist:
-                                # 检查每条 history 的详细结构
-                                for i, h in enumerate(hist[:5]):  # 只打印前5条
-                                    if "userInputMessage" in h:
-                                        uim = h["userInputMessage"]
-                                        has_ctx = "userInputMessageContext" in uim
-                                        has_tr = has_ctx and "toolResults" in uim.get("userInputMessageContext", {})
-                                        content_len = len(uim.get("content", ""))
-                                        uim_keys = list(uim.keys())
-                                        print(f"[Responses]   hist[{i}]: user, keys={uim_keys}, content_len={content_len}, has_toolResults={has_tr}")
-                                    elif "assistantResponseMessage" in h:
-                                        arm = h["assistantResponseMessage"]
-                                        arm_keys = list(arm.keys())
-                                        has_tu = "toolUses" in arm
-                                        tu_count = len(arm.get("toolUses", []) or []) if has_tu else 0
-                                        content_len = len(arm.get("content", "") or "")
-                                        print(f"[Responses]   hist[{i}]: assistant, keys={arm_keys}, content_len={content_len}, has_toolUses={has_tu}, toolUses_count={tu_count}")
-                                    else:
-                                        print(f"[Responses]   hist[{i}]: UNKNOWN keys={list(h.keys())}")
-                                if len(hist) > 5:
-                                    print(f"[Responses]   ... ({len(hist) - 5} more)")
-                            
-                            # 打印 currentMessage 结构
-                            cm = cs.get("currentMessage", {})
-                            if "userInputMessage" in cm:
-                                uim = cm["userInputMessage"]
-                                print(f"[Responses] currentMessage: keys={list(uim.keys())}, content_len={len(uim.get('content', ''))}")
-                                if "userInputMessageContext" in uim:
-                                    ctx = uim["userInputMessageContext"]
-                                    print(f"[Responses]   context keys={list(ctx.keys())}")
-                                    if "toolResults" in ctx:
-                                        print(f"[Responses]   toolResults count={len(ctx['toolResults'])}")
-                                    if "tools" in ctx:
-                                        print(f"[Responses]   tools count={len(ctx['tools'])}")
-                        
-                        error_occurred = True
-                        
-                        # 映射错误代码
-                        error_code = "api_error"
-                        error_lower = error_msg.lower()
-                        if response.status_code == 429 or "rate limit" in error_lower or "throttl" in error_lower:
-                            error_code = "rate_limit_exceeded"
-                        elif "context" in error_lower or "too long" in error_lower or "content length" in error_lower:
-                            error_code = "context_length_exceeded"
-                        elif "quota" in error_lower or "insufficient" in error_lower:
-                            error_code = "insufficient_quota"
-                        elif response.status_code == 401 or response.status_code == 403:
-                            error_code = "authentication_error"
-                        
-                        yield _sse("response.failed", {
-                            "type": "response.failed",
+
+        nonlocal kiro_request
+        rt = KiroRetry(account, headers, "Responses", on_too_long)
+        started = False  # 已向客户端输出后不能再重试
+
+        while True:
+            try:
+                rt.tick()
+                if rt.new_request is not None:
+                    kiro_request, rt.new_request = rt.new_request, None
+                async with httpx.AsyncClient(verify=False, timeout=300) as client:
+                    async with client.stream("POST", KIRO_API_URL, json=kiro_request, headers=rt.headers) as response:
+                        ct = response.headers.get("content-type")
+                        if not rt.is_success(response.status_code, ct):
+                            await rt.handle_failure(response.status_code, ct, await response.aread())
+                            continue
+
+                        started = True
+                        # 1. response.created
+                        yield _sse("response.created", {
+                            "type": "response.created",
                             "response": {
                                 "id": response_id,
                                 "object": "response",
-                                "status": "failed",
-                                "error": {"code": error_code, "message": error_msg[:200]}
+                                "created_at": created_at,
+                                "status": "in_progress",
+                                "model": model,
+                                "output": []
                             }
                         })
-                        return
-                    
-                    # 1. response.created
-                    yield _sse("response.created", {
-                        "type": "response.created",
-                        "response": {
-                            "id": response_id,
-                            "object": "response",
-                            "created_at": created_at,
-                            "status": "in_progress",
-                            "model": model,
-                            "output": []
-                        }
-                    })
-                    
-                    # 2. response.output_item.added
-                    yield _sse("response.output_item.added", {
-                        "type": "response.output_item.added",
-                        "output_index": 0,
-                        "item": {
-                            "id": item_id,
-                            "type": "message",
-                            "status": "in_progress",
-                            "role": "assistant",
-                            "content": []
-                        }
-                    })
-                    
-                    # 3. 流式读取并发送 delta
-                    full_response = b""
-                    async for chunk in response.aiter_bytes():
-                        full_response += chunk
-                        
-                        # 尝试解析增量内容
-                        content = _extract_content_from_chunk(chunk)
-                        if content:
-                            full_content += content
+
+                        # 2. response.output_item.added
+                        yield _sse("response.output_item.added", {
+                            "type": "response.output_item.added",
+                            "output_index": 0,
+                            "item": {
+                                "id": item_id,
+                                "type": "message",
+                                "status": "in_progress",
+                                "role": "assistant",
+                                "content": []
+                            }
+                        })
+
+                        # 3. 流式读取并发送 delta
+                        full_response = b""
+                        decoder = EventStreamDecoder()  # 帧可能跨 chunk，必须缓冲后再解析
+                        async for chunk in response.aiter_bytes():
+                            full_response += chunk
+                            for event_type, payload in decoder.feed(chunk):
+                                content = text_from_event(event_type, payload)
+                                if content:
+                                    full_content += content
+                                    yield _sse("response.output_text.delta", {
+                                        "type": "response.output_text.delta",
+                                        "item_id": item_id,
+                                        "output_index": 0,
+                                        "content_index": 0,
+                                        "delta": content
+                                    })
+
+                        # 解析完整响应获取工具调用
+                        result = parse_event_stream_full(full_response)
+                        tool_uses = restore_tool_names(result.get("tool_uses", []), tool_name_map or {})
+                        final_text = "".join(result.get("content", []))
+                        if final_text != full_content and final_text.startswith(full_content):
+                            tail = final_text[len(full_content):]
+                            print(f"[Responses] 增量输出缺少 {len(tail)} 字符，已补发")
                             yield _sse("response.output_text.delta", {
                                 "type": "response.output_text.delta",
                                 "item_id": item_id,
                                 "output_index": 0,
                                 "content_index": 0,
-                                "delta": content
+                                "delta": tail
                             })
-                    
-                    # 解析完整响应获取工具调用
-                    result = parse_event_stream_full(full_response)
-                    tool_uses = result.get("tool_uses", [])
-                    if not full_content:
-                        full_content = "".join(result.get("content", []))
-                    
-                    account.request_count += 1
-                    account.last_used = time.time()
-                    get_rate_limiter().record_request(account.id)
-                    
-        except Exception as e:
-            error_occurred = True
-            yield _sse("response.failed", {
-                "type": "response.failed",
-                "response": {
-                    "id": response_id,
-                    "status": "failed",
-                    "error": {"code": "internal_error", "message": str(e)[:200]}
-                }
-            })
-            return
-        
+                            full_content = final_text
+                        elif final_text != full_content:
+                            print(f"[Responses] 增量输出与完整解析不一致: streamed={len(full_content)} full={len(final_text)}")
+
+                        rt.account.request_count += 1
+                        rt.account.last_used = time.time()
+                        get_rate_limiter().record_request(rt.account.id)
+                        break
+
+            except UpstreamError as ue:
+                if not started:
+                    yield ue
+                    return
+                yield _sse("response.failed", {
+                    "type": "response.failed",
+                    "response": {"id": response_id, "status": "failed",
+                                 "error": {"code": _openai_error_code(ue), "message": ue.message[:200]}}
+                })
+                return
+            except Exception as e:
+                if not started:
+                    try:
+                        await rt.handle_exception(e)
+                        continue
+                    except UpstreamError as ue:
+                        yield ue
+                        return
+                yield _sse("response.failed", {
+                    "type": "response.failed",
+                    "response": {"id": response_id, "status": "failed",
+                                 "error": {"code": "internal_error", "message": str(e)[:200]}}
+                })
+                return
+
         # 4. response.output_item.done - 消息完成
         message_content = [{"type": "output_text", "text": full_content, "annotations": []}]
         yield _sse("response.output_item.done", {
@@ -784,17 +802,26 @@ async def _handle_stream(kiro_request, headers, account, model, log_id, start_ti
                 "status": "completed",
                 "model": model,
                 "output": output_items,
-                "usage": {
-                    "input_tokens": 0,
-                    "input_tokens_details": {"cached_tokens": 0},
-                    "output_tokens": 0,
-                    "output_tokens_details": {"reasoning_tokens": 0},
-                    "total_tokens": 0
-                }
+                "usage": _usage(input_tokens, estimate_output_tokens(full_content, tool_uses))
             }
         })
     
-    return StreamingResponse(generate(), media_type="text/event-stream")
+    gen = generate()
+    # 先在服务端完成重试；第一块就是失败时返回真实 HTTP 状态码
+    try:
+        first = await gen.__anext__()
+    except StopAsyncIteration:
+        return _openai_error_response(UpstreamError(502, "api_error", "Empty response from upstream", retry_after=1))
+    if isinstance(first, UpstreamError):
+        await gen.aclose()
+        return _openai_error_response(first)
+
+    async def body():
+        yield first
+        async for chunk in gen:
+            yield chunk
+
+    return StreamingResponse(body(), media_type="text/event-stream")
 
 
 def _sse(event_type: str, data: dict) -> str:
@@ -802,35 +829,11 @@ def _sse(event_type: str, data: dict) -> str:
     return f"event: {event_type}\ndata: {json.dumps(data)}\n\n"
 
 
-def _extract_content_from_chunk(chunk: bytes) -> str:
-    """从 AWS event-stream chunk 中提取文本内容"""
-    content = ""
-    pos = 0
-    
-    while pos < len(chunk):
-        if pos + 12 > len(chunk):
-            break
-        
-        total_len = int.from_bytes(chunk[pos:pos+4], 'big')
-        if total_len == 0 or total_len > len(chunk) - pos:
-            break
-        
-        headers_len = int.from_bytes(chunk[pos+4:pos+8], 'big')
-        payload_start = pos + 12 + headers_len
-        payload_end = pos + total_len - 4
-        
-        if payload_start < payload_end:
-            try:
-                payload = json.loads(chunk[payload_start:payload_end].decode('utf-8'))
-                if 'assistantResponseEvent' in payload:
-                    c = payload['assistantResponseEvent'].get('content')
-                    if c:
-                        content += c
-                elif 'content' in payload and 'toolUseId' not in payload:
-                    content += payload['content']
-            except:
-                pass
-        
-        pos += total_len
-    
-    return content
+def _usage(input_tokens: int, output_tokens: int) -> dict:
+    return {
+        "input_tokens": input_tokens,
+        "input_tokens_details": {"cached_tokens": 0},
+        "output_tokens": output_tokens,
+        "output_tokens_details": {"reasoning_tokens": 0},
+        "total_tokens": input_tokens + output_tokens,
+    }

@@ -2,7 +2,12 @@
 from .state import state, ProxyState, RequestLog
 from .account import Account
 from .persistence import load_config, save_config, CONFIG_FILE
-from .retry import RetryableRequest, is_retryable_error, RETRYABLE_STATUS_CODES
+from .retry import (
+    RetryableRequest, is_retryable_error, is_rate_limit_error,
+    calculate_backoff_delay, get_retry_config,
+    RETRYABLE_STATUS_CODES, RATE_LIMIT_MAX_RETRIES, RATE_LIMIT_BASE_DELAY, RATE_LIMIT_MAX_DELAY,
+    DEFAULT_MAX_RETRIES, DEFAULT_BASE_DELAY
+)
 from .scheduler import scheduler
 from .stats import stats_manager
 from .browser import detect_browsers, open_url, get_browsers_info
@@ -20,9 +25,12 @@ from .error_handler import (
 from .rate_limiter import RateLimiter, RateLimitConfig, rate_limiter, get_rate_limiter
 
 __all__ = [
-    "state", "ProxyState", "RequestLog", "Account", 
+    "state", "ProxyState", "RequestLog", "Account",
     "load_config", "save_config", "CONFIG_FILE",
-    "RetryableRequest", "is_retryable_error", "RETRYABLE_STATUS_CODES",
+    "RetryableRequest", "is_retryable_error", "is_rate_limit_error",
+    "calculate_backoff_delay", "get_retry_config",
+    "RETRYABLE_STATUS_CODES", "RATE_LIMIT_MAX_RETRIES", "RATE_LIMIT_BASE_DELAY", "RATE_LIMIT_MAX_DELAY",
+    "DEFAULT_MAX_RETRIES", "DEFAULT_BASE_DELAY",
     "scheduler", "stats_manager",
     "detect_browsers", "open_url", "get_browsers_info",
     "flow_monitor", "FlowMonitor", "LLMFlow", "FlowState", "TokenUsage",

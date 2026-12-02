@@ -104,9 +104,11 @@ class ProxyState:
         
         return account
     
-    def get_next_available_account(self, exclude_id: str) -> Optional[Account]:
-        """获取下一个可用账号（排除指定账号）"""
-        available = [a for a in self.accounts if a.is_available() and a.id != exclude_id]
+    def get_next_available_account(self, exclude_id: str, exclude_ids: Optional[set] = None) -> Optional[Account]:
+        """获取下一个可用账号（排除指定账号，以及本次请求已经试过的账号，避免 A→B→A 来回切）"""
+        excluded = set(exclude_ids or ())
+        excluded.add(exclude_id)
+        available = [a for a in self.accounts if a.is_available() and a.id not in excluded]
         if not available:
             return None
         return min(available, key=lambda a: a.request_count)

@@ -8,8 +8,10 @@ from fastapi import Request, HTTPException
 from fastapi.responses import StreamingResponse
 
 from ..config import KIRO_API_URL, map_model_name
-from ..core import state, RetryableRequest, is_retryable_error, stats_manager, flow_monitor, TokenUsage
+from ..core import state, RetryableRequest, is_retryable_error, is_rate_limit_error, calculate_backoff_delay, RATE_LIMIT_MAX_RETRIES, RATE_LIMIT_BASE_DELAY, RATE_LIMIT_MAX_DELAY, DEFAULT_MAX_RETRIES, stats_manager, flow_monitor, TokenUsage
+from ..core.retry import DEFAULT_BASE_DELAY, DEFAULT_MAX_DELAY, classify_nonstream_200, is_eventstream_content_type
 from ..core.state import RequestLog
+from ..stream_utils import EventStreamDecoder, text_from_event, estimate_input_tokens, estimate_output_tokens
 from ..core.history_manager import HistoryManager, get_history_config, is_content_length_error, TruncateStrategy
 from ..core.error_handler import classify_error, ErrorType, format_error_log
 from ..core.rate_limiter import get_rate_limiter
@@ -20,39 +22,10 @@ from ..converters import (
     convert_anthropic_tools_to_kiro,
     convert_anthropic_messages_to_kiro,
     convert_kiro_response_to_anthropic,
-    extract_images_from_content
+    extract_images_from_content,
+    build_tool_name_map,
+    restore_tool_names,
 )
-
-
-def _extract_text_from_content(content) -> str:
-    if content is None:
-        return ""
-    if isinstance(content, str):
-        return content
-    if isinstance(content, list):
-        parts = []
-        for item in content:
-            parts.append(_extract_text_from_content(item))
-        return "".join(parts)
-    if isinstance(content, dict):
-        if "text" in content and isinstance(content.get("text"), str):
-            return content["text"]
-        if "content" in content:
-            return _extract_text_from_content(content.get("content"))
-    return ""
-
-
-def _estimate_tokens(text: str) -> int:
-    if not text:
-        return 0
-    return (len(text) + 3) // 4
-
-
-def _count_tokens_from_messages(messages, system: str = "") -> int:
-    total = _estimate_tokens(system) if system else 0
-    for msg in messages or []:
-        total += _estimate_tokens(_extract_text_from_content(msg.get("content")))
-    return total
 
 
 def _handle_kiro_error(status_code: int, error_text: str, account):
@@ -85,7 +58,18 @@ def _handle_kiro_error(status_code: int, error_text: str, account):
     }
     
     http_status, err_type = error_type_map.get(error.type, (500, "api_error"))
-    return http_status, err_type, error.user_message, error
+    if status_code == 402:
+        # 402 不在 Claude Code 的重试列表里，原样返回，避免客户端无意义地重试 10 次
+        http_status, err_type = 402, "permission_error"
+    user_message = error.user_message
+    if error.type == ErrorType.UNKNOWN:
+        # 未知错误：保留上游 4xx 状态码（否则客户端会把坏请求当 5xx 反复重试），并带上原文方便排查
+        if 400 <= status_code < 500:
+            http_status, err_type = status_code, "invalid_request_error"
+        snippet = (error_text or "").strip()[:300]
+        if snippet:
+            user_message = f"{user_message}: {snippet}"
+    return http_status, err_type, user_message, error
 
 
 async def handle_count_tokens(request: Request):
@@ -95,7 +79,7 @@ async def handle_count_tokens(request: Request):
     system = body.get("system", "")
     if not messages and not system:
         raise HTTPException(400, "messages required")
-    return {"input_tokens": _count_tokens_from_messages(messages, system)}
+    return {"input_tokens": estimate_input_tokens(messages, system, body.get("tools"))}
 
 
 async def _call_kiro_for_summary(prompt: str, account, headers: dict) -> str:
@@ -208,25 +192,99 @@ async def handle_messages(request: Request):
     
     # 构建 Kiro 请求
     kiro_tools = convert_anthropic_tools_to_kiro(tools) if tools else None
+    tool_name_map = build_tool_name_map(tools)  # long tool names: short -> original
+    # 按客户端实际发送的内容估算（messages + system + tools），Claude Code 据此判断何时自动压缩
+    input_tokens = estimate_input_tokens(messages, system, tools)
     kiro_request = build_kiro_request(
         user_content, model, history, kiro_tools, images, tool_results,
         profile_arn=creds.profile_arn if creds else None
     )
     
     if stream:
-        return await _handle_stream(kiro_request, headers, account, model, log_id, start_time, session_id, flow_id, history, user_content, kiro_tools, images, tool_results, history_manager)
+        return await _handle_stream(kiro_request, headers, account, model, log_id, start_time, session_id, flow_id, history, user_content, kiro_tools, images, tool_results, history_manager, tool_name_map, input_tokens)
     else:
-        return await _handle_non_stream(kiro_request, headers, account, model, log_id, start_time, session_id, flow_id, history, user_content, kiro_tools, images, tool_results, history_manager)
+        return await _handle_non_stream(kiro_request, headers, account, model, log_id, start_time, session_id, flow_id, history, user_content, kiro_tools, images, tool_results, history_manager, tool_name_map, input_tokens)
 
 
-async def _handle_stream(kiro_request, headers, account, model, log_id, start_time, session_id=None, flow_id=None, history=None, user_content="", kiro_tools=None, images=None, tool_results=None, history_manager=None):
+class _UpstreamFailure:
+    """流式请求在输出任何内容前失败。由外层转换成真实的 HTTP 错误响应。"""
+    def __init__(self, status: int, err_type: str, message: str, retry_after: int = None):
+        self.status = status
+        self.err_type = err_type
+        self.message = message
+        self.retry_after = retry_after
+
+
+def _stream_fail(started: bool, status: int, err_type: str, message: str, retry_after: int = None):
+    """已开始输出：只能发 SSE error 事件；未开始：返回 _UpstreamFailure 让外层回真实状态码。"""
+    if started:
+        return f'data: {json.dumps({"type": "error", "error": {"type": err_type, "message": message}})}\n\n'
+    return _UpstreamFailure(status, err_type, message, retry_after)
+
+
+def _anthropic_error_response(status: int, err_type: str, message: str, retry_after: int = None):
+    """Anthropic 格式的错误响应。真实状态码 + retry-after 让 Claude Code 正确退避/压缩。"""
+    from fastapi.responses import JSONResponse
+    resp_headers = {}
+    if retry_after is not None:
+        resp_headers["retry-after"] = str(retry_after)
+    if status in (429, 500, 502, 503, 504, 529):
+        resp_headers["x-should-retry"] = "true"
+    return JSONResponse(
+        status_code=status,
+        content={"type": "error", "error": {"type": err_type, "message": message}},
+        headers=resp_headers,
+    )
+
+
+def _prompt_too_long_message(history_manager, history, user_content) -> str:
+    """Claude Code 识别 'prompt is too long' 后会自动压缩对话，所以必须用这个格式。"""
+    try:
+        _, _, total_chars = history_manager.estimate_request_chars(history, user_content)
+        est_tokens = max(int(total_chars / 3), 200001)
+    except Exception:
+        est_tokens = 200001
+    return f"prompt is too long: {est_tokens} tokens > 200000 maximum"
+
+
+async def _handle_stream(kiro_request, headers, account, model, log_id, start_time, session_id=None, flow_id=None, history=None, user_content="", kiro_tools=None, images=None, tool_results=None, history_manager=None, tool_name_map=None, input_tokens=0):
     """Handle streaming responses with auto-retry on quota exceeded and network errors."""
-    
-    async def generate():
-        nonlocal kiro_request, history
+    gen = _stream_generator(kiro_request, headers, account, model, log_id, start_time, session_id, flow_id, history, user_content, kiro_tools, images, tool_results, history_manager, tool_name_map, input_tokens)
+
+    # 先在服务端完成所有重试，拿到第一块输出再决定返回什么：
+    # - 第一块就是失败：返回真实 HTTP 状态码（Claude Code 才能正确退避/自动压缩）
+    # - 否则：正常流式返回
+    try:
+        first = await gen.__anext__()
+    except StopAsyncIteration:
+        return _anthropic_error_response(502, "api_error", "Empty response from upstream", retry_after=1)
+
+    if isinstance(first, _UpstreamFailure):
+        await gen.aclose()
+        print(f"[Stream] 返回 HTTP {first.status} {first.err_type}: {first.message[:200]}")
+        return _anthropic_error_response(first.status, first.err_type, first.message, first.retry_after)
+
+    async def body():
+        yield first
+        async for chunk in gen:
+            if isinstance(chunk, _UpstreamFailure):
+                yield _stream_fail(True, chunk.status, chunk.err_type, chunk.message)
+                return
+            yield chunk
+
+    return StreamingResponse(body(), media_type="text/event-stream")
+
+
+async def _stream_generator(kiro_request, headers, account, model, log_id, start_time, session_id=None, flow_id=None, history=None, user_content="", kiro_tools=None, images=None, tool_results=None, history_manager=None, tool_name_map=None, input_tokens=0):
+    """真正的流式处理。输出前失败时 yield _UpstreamFailure。"""
+    if True:
         current_account = account
         retry_count = 0
-        max_retries = 2
+        rate_limit_retries = 0
+        max_retries = DEFAULT_MAX_RETRIES
+        started = False  # 已向客户端输出内容后，不能再重试（否则会重复 message_start）
+        auth_refreshed = False
+        tried_accounts = {account.id}
         full_content = ""
         
         while retry_count <= max_retries:
@@ -236,34 +294,76 @@ async def _handle_stream(kiro_request, headers, account, model, log_id, start_ti
                         
                         # 处理配额超限
                         if response.status_code == 429 or is_quota_exceeded_error(response.status_code, ""):
-                            current_account.mark_quota_exceeded("Rate limited (stream)")
-                            
-                            # 尝试切换账号
-                            next_account = state.get_next_available_account(current_account.id)
-                            if next_account and retry_count < max_retries:
+                            # 尝试切换账号（参考 CCR：每个账号只试一次，切换不占用重试次数）
+                            next_account = state.get_next_available_account(current_account.id, tried_accounts)
+                            if next_account:
+                                current_account.mark_quota_exceeded("Rate limited (stream)")
                                 print(f"[Stream] 配额超限，切换账号: {current_account.id} -> {next_account.id}")
                                 current_account = next_account
+                                tried_accounts.add(next_account.id)
                                 token = current_account.get_token()
                                 headers["Authorization"] = f"Bearer {token}"
-                                retry_count += 1
                                 continue
                             
+                            # 没有其他可用账号：指数退避后重试当前账号
+                            if rate_limit_retries < RATE_LIMIT_MAX_RETRIES:
+                                delay = calculate_backoff_delay(rate_limit_retries, RATE_LIMIT_BASE_DELAY, RATE_LIMIT_MAX_DELAY)
+                                rate_limit_retries += 1
+                                print(f"[Stream] 429 限流，{delay:.1f}s 后重试 {rate_limit_retries}/{RATE_LIMIT_MAX_RETRIES}")
+                                await asyncio.sleep(delay)
+                                continue
+                            
+                            current_account.mark_quota_exceeded("Rate limited (stream)")
                             if flow_id:
                                 flow_monitor.fail_flow(flow_id, "rate_limit_error", "All accounts rate limited", 429)
-                            yield f'data: {{"type":"error","error":{{"type":"rate_limit_error","message":"All accounts rate limited"}}}}\n\n'
+                            yield _stream_fail(started, 429, "rate_limit_error", "All accounts rate limited", retry_after=10)
                             return
+
+                        # 403：多数是 token 过期，刷新后重试一次（封禁则走下面的账号切换）
+                        if response.status_code == 403 and not auth_refreshed:
+                            auth_refreshed = True
+                            body_403 = (await response.aread()).decode("utf-8", errors="ignore")
+                            if "suspended" not in body_403.lower():
+                                ok, msg = await current_account.refresh_token()
+                                if ok:
+                                    print(f"[Stream] 403，token 已刷新，重试: {current_account.id}")
+                                    headers["Authorization"] = f"Bearer {current_account.get_token()}"
+                                    continue
+                                print(f"[Stream] 403，token 刷新失败: {msg}")
+
+                        # 状态码 200 但返回 JSON 异常（如 ThrottlingException）：不能当事件流解析
+                        if response.status_code == 200 and not is_eventstream_content_type(response.headers.get("content-type")):
+                            exc_info = classify_nonstream_200(response.headers.get("content-type"), await response.aread())
+                            if exc_info:
+                                exc_name, exc_retryable, exc_message = exc_info
+                                print(f"[Stream] 200 但返回异常 {exc_name}: {exc_message[:200]}")
+                                if exc_retryable:
+                                    next_account = state.get_next_available_account(current_account.id, tried_accounts)
+                                    if next_account:
+                                        current_account = next_account
+                                        tried_accounts.add(next_account.id)
+                                        headers["Authorization"] = f"Bearer {current_account.get_token()}"
+                                        continue
+                                    if rate_limit_retries < RATE_LIMIT_MAX_RETRIES:
+                                        delay = calculate_backoff_delay(rate_limit_retries, RATE_LIMIT_BASE_DELAY, RATE_LIMIT_MAX_DELAY)
+                                        rate_limit_retries += 1
+                                        await asyncio.sleep(delay)
+                                        continue
+                                if flow_id:
+                                    flow_monitor.fail_flow(flow_id, "api_error", f"{exc_name}: {exc_message}", 502)
+                                yield _stream_fail(started, 529 if exc_retryable else 502, "overloaded_error" if exc_retryable else "api_error", f"{exc_name}: {exc_message}", retry_after=10 if exc_retryable else None)
+                                return
 
                         # 处理可重试的服务端错误
                         if is_retryable_error(response.status_code):
                             if retry_count < max_retries:
                                 print(f"[Stream] 服务端错误 {response.status_code}，重试 {retry_count + 1}/{max_retries}")
                                 retry_count += 1
-                                import asyncio
-                                await asyncio.sleep(0.5 * (2 ** retry_count))
+                                await asyncio.sleep(calculate_backoff_delay(retry_count - 1, DEFAULT_BASE_DELAY, DEFAULT_MAX_DELAY))
                                 continue
                             if flow_id:
                                 flow_monitor.fail_flow(flow_id, "api_error", "Server error after retries", response.status_code)
-                            yield f'data: {{"type":"error","error":{{"type":"api_error","message":"Server error after retries"}}}}\n\n'
+                            yield _stream_fail(started, response.status_code if response.status_code >= 500 else 503, "api_error", "Server error after retries", retry_after=3)
                             return
 
                         if response.status_code != 200:
@@ -304,12 +404,12 @@ async def _handle_stream(kiro_request, headers, account, model, log_id, start_ti
                             
                             # 账号封禁 - 尝试切换账号
                             if error_obj.should_switch_account:
-                                next_account = state.get_next_available_account(current_account.id)
-                                if next_account and retry_count < max_retries:
+                                next_account = state.get_next_available_account(current_account.id, tried_accounts)
+                                if next_account:
                                     print(f"[Stream] 切换账号: {current_account.id} -> {next_account.id}")
                                     current_account = next_account
+                                    tried_accounts.add(next_account.id)
                                     headers["Authorization"] = f"Bearer {current_account.get_token()}"
-                                    retry_count += 1
                                     continue
                             
                             # 检查是否为内容长度超限错误，尝试截断重试
@@ -337,7 +437,10 @@ async def _handle_stream(kiro_request, headers, account, model, log_id, start_ti
                             
                             if flow_id:
                                 flow_monitor.fail_flow(flow_id, error_type, error_msg, response.status_code, error_str)
-                            yield f'data: {{"type":"error","error":{{"type":"{error_type}","message":"{error_msg}"}}}}\n\n'
+                            if error_obj.type == ErrorType.CONTENT_TOO_LONG and history_manager:
+                                error_msg = _prompt_too_long_message(history_manager, history, user_content)
+                            retry_after = 5 if http_status in (429, 503) else None
+                            yield _stream_fail(started, http_status, error_type, error_msg, retry_after)
                             return
 
                         # 标记开始流式传输
@@ -345,47 +448,39 @@ async def _handle_stream(kiro_request, headers, account, model, log_id, start_ti
                             flow_monitor.start_streaming(flow_id)
 
                         # 正常处理响应
+                        started = True
                         msg_id = f"msg_{log_id}"
-                        yield f'data: {{"type":"message_start","message":{{"id":"{msg_id}","type":"message","role":"assistant","content":[],"model":"{model}","stop_reason":null,"stop_sequence":null,"usage":{{"input_tokens":0,"output_tokens":0}}}}}}\n\n'
+                        yield f'data: {{"type":"message_start","message":{{"id":"{msg_id}","type":"message","role":"assistant","content":[],"model":"{model}","stop_reason":null,"stop_sequence":null,"usage":{{"input_tokens":{input_tokens},"output_tokens":1}}}}}}\n\n'
                         yield f'data: {{"type":"content_block_start","index":0,"content_block":{{"type":"text","text":""}}}}\n\n'
 
                         full_response = b""
+                        decoder = EventStreamDecoder()  # 帧可能跨 chunk，必须缓冲后再解析
 
                         async for chunk in response.aiter_bytes():
                             full_response += chunk
-
-                            try:
-                                pos = 0
-                                while pos < len(chunk):
-                                    if pos + 12 > len(chunk):
-                                        break
-                                    total_len = int.from_bytes(chunk[pos:pos+4], 'big')
-                                    if total_len == 0 or total_len > len(chunk) - pos:
-                                        break
-                                    headers_len = int.from_bytes(chunk[pos+4:pos+8], 'big')
-                                    payload_start = pos + 12 + headers_len
-                                    payload_end = pos + total_len - 4
-
-                                    if payload_start < payload_end:
-                                        try:
-                                            payload = json.loads(chunk[payload_start:payload_end].decode('utf-8'))
-                                            content = None
-                                            if 'assistantResponseEvent' in payload:
-                                                content = payload['assistantResponseEvent'].get('content')
-                                            elif 'content' in payload:
-                                                content = payload['content']
-                                            if content:
-                                                full_content += content
-                                                if flow_id:
-                                                    flow_monitor.add_chunk(flow_id, content)
-                                                yield f'data: {{"type":"content_block_delta","index":0,"delta":{{"type":"text_delta","text":{json.dumps(content)}}}}}\n\n'
-                                        except Exception:
-                                            pass
-                                    pos += total_len
-                            except Exception:
-                                pass
+                            for event_type, payload in decoder.feed(chunk):
+                                content = text_from_event(event_type, payload)
+                                if content:
+                                    full_content += content
+                                    if flow_id:
+                                        flow_monitor.add_chunk(flow_id, content)
+                                    yield f'data: {{"type":"content_block_delta","index":0,"delta":{{"type":"text_delta","text":{json.dumps(content)}}}}}\n\n'
 
                         result = parse_event_stream_full(full_response)
+                        restore_tool_names(result.get("tool_uses"), tool_name_map)
+
+                        # 兜底：增量输出和完整解析不一致时，补发缺失的尾部文本
+                        final_text = "".join(result.get("content", []))
+                        if final_text != full_content:
+                            if final_text.startswith(full_content):
+                                tail = final_text[len(full_content):]
+                                print(f"[Stream] 增量输出缺少 {len(tail)} 字符，已补发")
+                                yield f'data: {{"type":"content_block_delta","index":0,"delta":{{"type":"text_delta","text":{json.dumps(tail)}}}}}\n\n'
+                                full_content = final_text
+                            else:
+                                print(f"[Stream] 增量输出与完整解析不一致: streamed={len(full_content)} full={len(final_text)}")
+                        if decoder.pending or decoder.resync_bytes:
+                            print(f"[Stream] 事件流残留 {decoder.pending} 字节，重新同步丢弃 {decoder.resync_bytes} 字节")
 
                         yield f'data: {{"type":"content_block_stop","index":0}}\n\n'
 
@@ -396,7 +491,8 @@ async def _handle_stream(kiro_request, headers, account, model, log_id, start_ti
                                 yield f'data: {{"type":"content_block_stop","index":{i}}}\n\n'
 
                         stop_reason = result["stop_reason"]
-                        yield f'data: {{"type":"message_delta","delta":{{"stop_reason":"{stop_reason}","stop_sequence":null}},"usage":{{"output_tokens":100}}}}\n\n'
+                        output_tokens = estimate_output_tokens(full_content, result.get("tool_uses"))
+                        yield f'data: {{"type":"message_delta","delta":{{"stop_reason":"{stop_reason}","stop_sequence":null}},"usage":{{"input_tokens":{input_tokens},"output_tokens":{output_tokens}}}}}\n\n'
                         yield f'data: {{"type":"message_stop"}}\n\n'
 
                         # 完成 Flow
@@ -408,8 +504,8 @@ async def _handle_stream(kiro_request, headers, account, model, log_id, start_ti
                                 tool_calls=result.get("tool_uses", []),
                                 stop_reason=stop_reason,
                                 usage=TokenUsage(
-                                    input_tokens=result.get("input_tokens", 0),
-                                    output_tokens=result.get("output_tokens", 0),
+                                    input_tokens=input_tokens,
+                                    output_tokens=output_tokens,
                                 ),
                             )
 
@@ -419,52 +515,52 @@ async def _handle_stream(kiro_request, headers, account, model, log_id, start_ti
                         return
 
             except httpx.TimeoutException:
-                if retry_count < max_retries:
+                if retry_count < max_retries and not started:
                     print(f"[Stream] 请求超时，重试 {retry_count + 1}/{max_retries}")
                     retry_count += 1
-                    import asyncio
-                    await asyncio.sleep(0.5 * (2 ** retry_count))
+                    await asyncio.sleep(calculate_backoff_delay(retry_count - 1, DEFAULT_BASE_DELAY, DEFAULT_MAX_DELAY))
                     continue
                 if flow_id:
                     flow_monitor.fail_flow(flow_id, "timeout_error", "Request timeout after retries", 408)
-                yield f'data: {{"type":"error","error":{{"type":"api_error","message":"Request timeout after retries"}}}}\n\n'
+                yield _stream_fail(started, 504, "api_error", "Request timeout after retries", retry_after=2)
                 return
             except httpx.ConnectError:
-                if retry_count < max_retries:
+                if retry_count < max_retries and not started:
                     print(f"[Stream] 连接错误，重试 {retry_count + 1}/{max_retries}")
                     retry_count += 1
-                    import asyncio
-                    await asyncio.sleep(0.5 * (2 ** retry_count))
+                    await asyncio.sleep(calculate_backoff_delay(retry_count - 1, DEFAULT_BASE_DELAY, DEFAULT_MAX_DELAY))
                     continue
                 if flow_id:
                     flow_monitor.fail_flow(flow_id, "connection_error", "Connection error after retries", 502)
-                yield f'data: {{"type":"error","error":{{"type":"api_error","message":"Connection error after retries"}}}}\n\n'
+                yield _stream_fail(started, 502, "api_error", "Connection error after retries", retry_after=2)
                 return
             except Exception as e:
                 # 检查是否为可重试的网络错误
-                if is_retryable_error(None, e) and retry_count < max_retries:
+                if is_retryable_error(None, e) and retry_count < max_retries and not started:
                     print(f"[Stream] 网络错误，重试 {retry_count + 1}/{max_retries}: {type(e).__name__}")
                     retry_count += 1
-                    import asyncio
-                    await asyncio.sleep(0.5 * (2 ** retry_count))
+                    await asyncio.sleep(calculate_backoff_delay(retry_count - 1, DEFAULT_BASE_DELAY, DEFAULT_MAX_DELAY))
                     continue
                 if flow_id:
                     flow_monitor.fail_flow(flow_id, "api_error", str(e), 500)
-                yield f'data: {{"type":"error","error":{{"type":"api_error","message":"{str(e)}"}}}}\n\n'
+                yield _stream_fail(started, 500, "api_error", f"{type(e).__name__}: {e}", retry_after=2)
                 return
 
-    return StreamingResponse(generate(), media_type="text/event-stream")
 
-
-async def _handle_non_stream(kiro_request, headers, account, model, log_id, start_time, session_id=None, flow_id=None, history=None, user_content="", kiro_tools=None, images=None, tool_results=None, history_manager=None):
+async def _handle_non_stream(kiro_request, headers, account, model, log_id, start_time, session_id=None, flow_id=None, history=None, user_content="", kiro_tools=None, images=None, tool_results=None, history_manager=None, tool_name_map=None, input_tokens=0):
     """Handle non-streaming responses with auto-retry on quota exceeded and network errors."""
     error_msg = None
     status_code = 200
     current_account = account
-    max_retries = 2
-    retry_ctx = RetryableRequest(max_retries=2)
+    max_retries = DEFAULT_MAX_RETRIES
+    retry_ctx = RetryableRequest(max_retries=DEFAULT_MAX_RETRIES)
+    rate_limit_retries = 0
+    auth_refreshed = False
+    tried_accounts = {account.id}
 
-    for retry in range(max_retries + 1):
+    # 429 退避重试和账号切换都不占用常规重试次数，所以循环上限要把它们加上
+    total_attempts = max_retries + 1 + RATE_LIMIT_MAX_RETRIES + len(state.accounts)
+    for retry in range(total_attempts):
         try:
             async with httpx.AsyncClient(verify=False, timeout=300) as client:
                 response = await client.post(KIRO_API_URL, json=kiro_request, headers=headers)
@@ -472,27 +568,71 @@ async def _handle_non_stream(kiro_request, headers, account, model, log_id, star
 
                 # 处理配额超限
                 if response.status_code == 429 or is_quota_exceeded_error(response.status_code, response.text):
-                    current_account.mark_quota_exceeded("Rate limited")
-                    
-                    # 尝试切换账号
-                    next_account = state.get_next_available_account(current_account.id)
-                    if next_account and retry < max_retries:
+                    # 尝试切换账号（参考 CCR：每个账号只试一次，切换不占用重试次数）
+                    next_account = state.get_next_available_account(current_account.id, tried_accounts)
+                    if next_account:
+                        current_account.mark_quota_exceeded("Rate limited")
                         print(f"[NonStream] 配额超限，切换账号: {current_account.id} -> {next_account.id}")
                         current_account = next_account
+                        tried_accounts.add(next_account.id)
                         token = current_account.get_token()
                         creds = current_account.get_credentials()
                         headers["Authorization"] = f"Bearer {token}"
                         continue
                     
+                    # 没有其他可用账号：指数退避后重试当前账号
+                    if rate_limit_retries < RATE_LIMIT_MAX_RETRIES:
+                        delay = calculate_backoff_delay(rate_limit_retries, RATE_LIMIT_BASE_DELAY, RATE_LIMIT_MAX_DELAY)
+                        rate_limit_retries += 1
+                        print(f"[NonStream] 429 限流，{delay:.1f}s 后重试 {rate_limit_retries}/{RATE_LIMIT_MAX_RETRIES}")
+                        await asyncio.sleep(delay)
+                        continue
+                    
+                    current_account.mark_quota_exceeded("Rate limited")
                     if flow_id:
                         flow_monitor.fail_flow(flow_id, "rate_limit_error", "All accounts rate limited", 429)
-                    raise HTTPException(429, "All accounts rate limited")
+                    raise HTTPException(429, "All accounts rate limited", headers={"retry-after": "10", "x-should-retry": "true"})
+
+                # 403：多数是 token 过期，刷新后重试一次（封禁则走下面的账号切换）
+                if response.status_code == 403 and not auth_refreshed:
+                    auth_refreshed = True
+                    if "suspended" not in response.text.lower():
+                        ok, msg = await current_account.refresh_token()
+                        if ok:
+                            print(f"[NonStream] 403，token 已刷新，重试: {current_account.id}")
+                            headers["Authorization"] = f"Bearer {current_account.get_token()}"
+                            continue
+                        print(f"[NonStream] 403，token 刷新失败: {msg}")
+
+                # 状态码 200 但返回 JSON 异常（如 ThrottlingException）：不能当事件流解析
+                if response.status_code == 200:
+                    exc_info = classify_nonstream_200(response.headers.get("content-type"), response.content)
+                    if exc_info:
+                        exc_name, exc_retryable, exc_message = exc_info
+                        print(f"[NonStream] 200 但返回异常 {exc_name}: {exc_message[:200]}")
+                        status_code = 502
+                        if exc_retryable:
+                            next_account = state.get_next_available_account(current_account.id, tried_accounts)
+                            if next_account:
+                                current_account = next_account
+                                tried_accounts.add(next_account.id)
+                                headers["Authorization"] = f"Bearer {current_account.get_token()}"
+                                continue
+                            if rate_limit_retries < RATE_LIMIT_MAX_RETRIES:
+                                delay = calculate_backoff_delay(rate_limit_retries, RATE_LIMIT_BASE_DELAY, RATE_LIMIT_MAX_DELAY)
+                                rate_limit_retries += 1
+                                await asyncio.sleep(delay)
+                                continue
+                        error_msg = f"{exc_name}: {exc_message}"
+                        if flow_id:
+                            flow_monitor.fail_flow(flow_id, "api_error", error_msg, 502)
+                        raise HTTPException(502, error_msg)
 
                 # 处理可重试的服务端错误
                 if is_retryable_error(response.status_code):
                     if retry < max_retries:
                         print(f"[NonStream] 服务端错误 {response.status_code}，重试 {retry + 1}/{max_retries}")
-                        await retry_ctx.wait()
+                        await asyncio.sleep(calculate_backoff_delay(retry, DEFAULT_BASE_DELAY, DEFAULT_MAX_DELAY))
                         continue
                     if flow_id:
                         flow_monitor.fail_flow(flow_id, "api_error", f"Server error after {max_retries} retries", response.status_code)
@@ -509,10 +649,11 @@ async def _handle_non_stream(kiro_request, headers, account, model, log_id, star
                     
                     # 账号封禁或配额超限 - 尝试切换账号
                     if error_obj.should_switch_account:
-                        next_account = state.get_next_available_account(current_account.id)
-                        if next_account and retry < max_retries:
+                        next_account = state.get_next_available_account(current_account.id, tried_accounts)
+                        if next_account:
                             print(f"[NonStream] 切换账号: {current_account.id} -> {next_account.id}")
                             current_account = next_account
+                            tried_accounts.add(next_account.id)
                             headers["Authorization"] = f"Bearer {current_account.get_token()}"
                             continue
                     
@@ -538,31 +679,38 @@ async def _handle_non_stream(kiro_request, headers, account, model, log_id, star
                             continue
                         else:
                             print(f"[NonStream] 内容长度超限但未重试: retry={retry}/{max_retries}")
+                        error_message = _prompt_too_long_message(history_manager, history, user_content)
                     
                     if flow_id:
                         flow_monitor.fail_flow(flow_id, error_type, error_message, status, error_msg)
                     raise HTTPException(status, error_message)
 
                 result = parse_event_stream_full(response.content)
+                restore_tool_names(result.get("tool_uses"), tool_name_map)
                 current_account.request_count += 1
                 current_account.last_used = time.time()
                 get_rate_limiter().record_request(current_account.id)
+
+                response_text = "".join(result.get("content", []))
+                output_tokens = estimate_output_tokens(response_text, result.get("tool_uses"))
 
                 # 完成 Flow
                 if flow_id:
                     flow_monitor.complete_flow(
                         flow_id,
                         status_code=200,
-                        content=result.get("text", ""),
+                        content=response_text,
                         tool_calls=result.get("tool_uses", []),
                         stop_reason=result.get("stop_reason", ""),
                         usage=TokenUsage(
-                            input_tokens=result.get("input_tokens", 0),
-                            output_tokens=result.get("output_tokens", 0),
+                            input_tokens=input_tokens,
+                            output_tokens=output_tokens,
                         ),
                     )
 
-                return convert_kiro_response_to_anthropic(result, model, f"msg_{log_id}")
+                anthropic_resp = convert_kiro_response_to_anthropic(result, model, f"msg_{log_id}")
+                anthropic_resp["usage"] = {"input_tokens": input_tokens, "output_tokens": output_tokens}
+                return anthropic_resp
 
         except HTTPException:
             raise
@@ -571,7 +719,7 @@ async def _handle_non_stream(kiro_request, headers, account, model, log_id, star
             status_code = 408
             if retry < max_retries:
                 print(f"[NonStream] 请求超时，重试 {retry + 1}/{max_retries}")
-                await retry_ctx.wait()
+                await asyncio.sleep(calculate_backoff_delay(retry, DEFAULT_BASE_DELAY, DEFAULT_MAX_DELAY))
                 continue
             if flow_id:
                 flow_monitor.fail_flow(flow_id, "timeout_error", "Request timeout after retries", 408)
@@ -581,7 +729,7 @@ async def _handle_non_stream(kiro_request, headers, account, model, log_id, star
             status_code = 502
             if retry < max_retries:
                 print(f"[NonStream] 连接错误，重试 {retry + 1}/{max_retries}")
-                await retry_ctx.wait()
+                await asyncio.sleep(calculate_backoff_delay(retry, DEFAULT_BASE_DELAY, DEFAULT_MAX_DELAY))
                 continue
             if flow_id:
                 flow_monitor.fail_flow(flow_id, "connection_error", "Connection error after retries", 502)
@@ -592,13 +740,13 @@ async def _handle_non_stream(kiro_request, headers, account, model, log_id, star
             # 检查是否为可重试的网络错误
             if is_retryable_error(None, e) and retry < max_retries:
                 print(f"[NonStream] 网络错误，重试 {retry + 1}/{max_retries}: {type(e).__name__}")
-                await retry_ctx.wait()
+                await asyncio.sleep(calculate_backoff_delay(retry, DEFAULT_BASE_DELAY, DEFAULT_MAX_DELAY))
                 continue
             if flow_id:
                 flow_monitor.fail_flow(flow_id, "api_error", str(e), 500)
             raise HTTPException(500, str(e))
         finally:
-            if retry == max_retries or status_code == 200:
+            if retry == total_attempts - 1 or status_code == 200:
                 duration = (time.time() - start_time) * 1000
                 state.add_log(RequestLog(
                     id=log_id,

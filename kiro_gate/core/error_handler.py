@@ -64,7 +64,18 @@ def classify_error(status_code: int, error_text: str) -> KiroError:
             should_switch_account=True,
         )
     
-    # 2. 配额超限检测
+    # 2. 额度用尽 (402，参考 CCR：Kiro 用 402 表示账号额度/付费限制，重试无用，只能换账号)
+    if status_code == 402:
+        return KiroError(
+            type=ErrorType.RATE_LIMITED,
+            status_code=status_code,
+            message=error_text,
+            user_message="账号额度已用尽 (402)，请切换账号或等待额度重置",
+            should_switch_account=True,
+            cooldown_seconds=3600,
+        )
+
+    # 3. 配额超限检测
     quota_keywords = ["rate limit", "quota", "too many requests", "throttl", "capacity"]
     if status_code == 429 or any(kw in error_lower for kw in quota_keywords):
         return KiroError(
