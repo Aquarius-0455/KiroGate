@@ -34,12 +34,13 @@ class UsageInfo:
 def build_usage_api_url(auth_method: str, profile_arn: Optional[str] = None) -> str:
     """构造 API 请求 URL"""
     url = f"{USAGE_LIMITS_URL}?origin=AI_EDITOR&resourceType=AGENTIC_REQUEST"
-    
-    # Social 认证需要 profileArn
-    if auth_method == "social" and profile_arn:
+
+    # 只有 Social 认证需要 profileArn，IDC 认证不需要
+    auth_method_lower = (auth_method or "social").lower()
+    if auth_method_lower == "social" and profile_arn:
         from urllib.parse import quote
         url += f"&profileArn={quote(profile_arn)}"
-    
+
     return url
 
 
@@ -124,32 +125,43 @@ async def get_usage_limits(
 ) -> Tuple[bool, UsageInfo | dict]:
     """
     获取 Kiro 用量信息
-    
+
     Args:
         access_token: Bearer token
         auth_method: 认证方式 ("social" 或 "idc")
         profile_arn: Social 认证需要的 profileArn
         machine_id: 设备 ID
         kiro_version: Kiro 版本号
-    
+
     Returns:
         (success, UsageInfo or error_dict)
     """
     if not access_token:
         return False, {"error": "缺少 access token"}
-    
+
     if not machine_id:
         return False, {"error": "缺少 machine ID"}
+
+    # IdC 认证目前不支持用量查询（AWS API 需要 profileArn，但 IdC 登录不提供）
+    auth_method_lower = (auth_method or "social").lower()
+    if auth_method_lower == "idc" and not profile_arn:
+        return False, {"error": "IdC 认证暂不支持用量查询", "unsupported": True}
     
     # 构造 URL 和请求头
     url = build_usage_api_url(auth_method, profile_arn)
     headers = build_usage_headers(access_token, machine_id, kiro_version)
-    
+
+    # 调试日志
+    print(f"[Usage] Request URL: {url}")
+    print(f"[Usage] auth_method={auth_method}, profile_arn={profile_arn}")
+
     try:
         async with httpx.AsyncClient(timeout=10, verify=False) as client:
             response = await client.get(url, headers=headers)
-            
+
+            print(f"[Usage] Response: {response.status_code}")
             if response.status_code != 200:
+                print(f"[Usage] Error response: {response.text[:500]}")
                 return False, {"error": f"API 请求失败: {response.status_code} - {response.text[:200]}"}
             
             data = response.json()
@@ -181,7 +193,10 @@ async def get_account_usage(account) -> Tuple[bool, UsageInfo | dict]:
     creds = account.get_credentials()
     if not creds:
         return False, {"error": "无法获取凭证"}
-    
+
+    # 调试日志
+    print(f"[Usage] Account {account.id}: auth_method={creds.auth_method}, profile_arn={creds.profile_arn}, client_id_hash={creds.client_id_hash}")
+
     return await get_usage_limits(
         access_token=token,
         auth_method=creds.auth_method or "social",

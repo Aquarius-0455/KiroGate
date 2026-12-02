@@ -36,7 +36,21 @@ class KiroCredentials:
         """从文件加载凭证"""
         with open(path) as f:
             data = json.load(f)
-        
+
+        # 智能推断 authMethod
+        # 如果文件中有显式的 authMethod，使用它
+        # 否则，如果存在 clientIdHash 或 clientId+clientSecret，推断为 idc
+        # 默认为 social
+        auth_method = data.get("authMethod")
+        if not auth_method:
+            client_id_hash = data.get("clientIdHash")
+            client_id = data.get("clientId")
+            client_secret = data.get("clientSecret")
+            if client_id_hash or (client_id and client_secret):
+                auth_method = "idc"
+            else:
+                auth_method = "social"
+
         return cls(
             access_token=data.get("accessToken"),
             refresh_token=data.get("refreshToken"),
@@ -45,7 +59,7 @@ class KiroCredentials:
             profile_arn=data.get("profileArn"),
             expires_at=data.get("expiresAt") or data.get("expire"),
             region=data.get("region", "us-east-1"),
-            auth_method=data.get("authMethod", "social"),
+            auth_method=auth_method,
             client_id_hash=data.get("clientIdHash"),
             last_refresh=data.get("lastRefresh"),
         )

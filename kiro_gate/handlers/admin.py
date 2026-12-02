@@ -210,13 +210,24 @@ async def scan_tokens():
                     if "accessToken" in data:
                         # 检查是否已添加
                         already_added = any(a.token_path == str(f) for a in state.accounts)
-                        
-                        auth_method = data.get("authMethod", "social")
+
+                        # 智能推断 authMethod
+                        # 如果存在 clientIdHash 或 clientId+clientSecret，推断为 idc
+                        auth_method = data.get("authMethod")
                         client_id_hash = data.get("clientIdHash")
-                        
+                        client_id = data.get("clientId")
+                        client_secret = data.get("clientSecret")
+
+                        if not auth_method:
+                            if client_id_hash or (client_id and client_secret):
+                                auth_method = "idc"
+                            else:
+                                auth_method = "social"
+
                         # 检查 IdC 配置完整性
                         idc_complete = None
-                        if auth_method == "idc" and client_id_hash:
+                        auth_method_lower = (auth_method or "").lower()
+                        if auth_method_lower == "idc" and client_id_hash:
                             hash_file = sso_cache / f"{client_id_hash}.json"
                             if hash_file.exists():
                                 try:
@@ -227,7 +238,10 @@ async def scan_tokens():
                                     idc_complete = False
                             else:
                                 idc_complete = False
-                        
+                        elif auth_method_lower == "idc" and client_id and client_secret:
+                            # 如果凭证文件自带 clientId/clientSecret，配置完整
+                            idc_complete = True
+
                         found.append({
                             "path": str(f),
                             "name": f.stem,
@@ -767,6 +781,16 @@ async def get_account_usage_info(account_id: str):
                     }
                 }
             else:
+                # 检查是否是不支持用量查询的情况（如 IdC 认证）
+                if result.get("unsupported"):
+                    return {
+                        "ok": False,
+                        "unsupported": True,
+                        "error": result.get("error", "此认证方式暂不支持用量查询"),
+                        "account_id": account_id,
+                        "account_name": acc.name,
+                        "auth_method": acc.auth_method
+                    }
                 return {"ok": False, "error": result.get("error", "查询失败")}
     raise HTTPException(404, "Account not found")
 

@@ -112,6 +112,24 @@ CSS_API = '''
 }
 .copy-btn { padding: 0.35rem 0.75rem; font-size: 0.75rem; background: var(--card); border: 1px solid var(--border); color: var(--text); border-radius: 6px; }
 .copy-btn:hover { border-color: var(--accent); color: var(--accent); }
+.flow-filters { display: flex; gap: 1rem; margin-bottom: 1rem; flex-wrap: wrap; align-items: flex-end; padding: 1rem; background: var(--bg); border-radius: 10px; }
+.filter-group { display: flex; flex-direction: column; gap: 0.25rem; }
+.filter-label { font-size: 0.75rem; color: var(--muted); font-weight: 500; }
+.filter-group select { padding: 0.5rem 0.75rem; border: 1px solid var(--border); border-radius: 6px; background: var(--card); color: var(--text); font-size: 0.875rem; min-width: 100px; }
+.filter-group select:focus { outline: none; border-color: var(--accent); }
+.search-group { flex: 1; min-width: 200px; }
+.search-input-wrapper { display: flex; position: relative; }
+.search-input-wrapper input { flex: 1; padding: 0.5rem 2.5rem 0.5rem 0.75rem; border: 1px solid var(--border); border-radius: 6px; background: var(--card); color: var(--text); font-size: 0.875rem; }
+.search-input-wrapper input:focus { outline: none; border-color: var(--accent); }
+.search-btn { position: absolute; right: 0.25rem; top: 50%; transform: translateY(-50%); padding: 0.35rem; background: transparent; border: none; color: var(--muted); cursor: pointer; border-radius: 4px; display: flex; align-items: center; justify-content: center; }
+.search-btn:hover { color: var(--accent); background: var(--bg); }
+.filter-actions { display: flex; gap: 0.5rem; align-items: center; }
+@media (max-width: 640px) {
+  .flow-filters { gap: 0.75rem; }
+  .filter-group { width: calc(50% - 0.375rem); }
+  .search-group { width: 100%; }
+  .filter-actions { width: 100%; justify-content: flex-end; }
+}
 '''
 
 CSS_DOCS = '''
@@ -190,23 +208,39 @@ HTML_FLOWS = '''
   </div>
   <div class="card">
     <h3>流量监控</h3>
-    <div style="display:flex;gap:0.5rem;margin-bottom:1rem;flex-wrap:wrap">
-      <select id="flowProtocol" onchange="loadFlows()">
-        <option value="">全部协议</option>
-        <option value="anthropic">Anthropic</option>
-        <option value="openai">OpenAI</option>
-        <option value="gemini">Gemini</option>
-      </select>
-      <select id="flowState" onchange="loadFlows()">
-        <option value="">全部状态</option>
-        <option value="completed">完成</option>
-        <option value="error">错误</option>
-        <option value="streaming">流式中</option>
-        <option value="pending">等待中</option>
-      </select>
-      <input type="text" id="flowSearch" placeholder="搜索内容..." style="flex:1;min-width:150px" onkeydown="if(event.key==='Enter')loadFlows()">
-      <button class="secondary" onclick="loadFlows()">搜索</button>
-      <button class="secondary" onclick="exportFlows()">导出</button>
+    <div class="flow-filters">
+      <div class="filter-group">
+        <label class="filter-label">协议</label>
+        <select id="flowProtocol" onchange="loadFlows()">
+          <option value="">全部</option>
+          <option value="anthropic">Anthropic</option>
+          <option value="openai">OpenAI</option>
+          <option value="gemini">Gemini</option>
+        </select>
+      </div>
+      <div class="filter-group">
+        <label class="filter-label">状态</label>
+        <select id="flowState" onchange="loadFlows()">
+          <option value="">全部</option>
+          <option value="completed">完成</option>
+          <option value="error">错误</option>
+          <option value="streaming">流式中</option>
+          <option value="pending">等待中</option>
+        </select>
+      </div>
+      <div class="filter-group search-group">
+        <label class="filter-label">搜索</label>
+        <div class="search-input-wrapper">
+          <input type="text" id="flowSearch" placeholder="输入关键词..." onkeydown="if(event.key==='Enter')loadFlows()">
+          <button class="search-btn" onclick="loadFlows()" title="搜索">
+            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="11" cy="11" r="8"/><path d="m21 21-4.35-4.35"/></svg>
+          </button>
+        </div>
+      </div>
+      <div class="filter-actions">
+        <button class="secondary small" onclick="clearFlowFilters()" title="清除筛选">清除</button>
+        <button class="secondary small" onclick="exportFlows()" title="导出数据">导出</button>
+      </div>
     </div>
     <div id="flowList"></div>
   </div>
@@ -681,6 +715,17 @@ let currentDoc = null;
 
 // 简单的 Markdown 渲染
 function renderMarkdown(text) {
+  // 先处理表格，使用更精确的表格解析
+  text = text.replace(/^\\|(.+)\\|\\n\\|[-:\\s|]+\\|\\n((?:\\|.+\\|\\n?)+)/gm, function(match, header, body) {
+    const headerCells = header.split('|').map(c => c.trim()).filter(c => c);
+    const headerRow = '<tr>' + headerCells.map(c => '<th>' + c + '</th>').join('') + '</tr>';
+    const bodyRows = body.trim().split('\\n').map(row => {
+      const cells = row.split('|').map(c => c.trim()).filter(c => c);
+      return '<tr>' + cells.map(c => '<td>' + c + '</td>').join('') + '</tr>';
+    }).join('');
+    return '<table><thead>' + headerRow + '</thead><tbody>' + bodyRows + '</tbody></table>';
+  });
+
   return text
     .replace(/```(\\w*)\\n([\\s\\S]*?)```/g, '<pre><code class="lang-$1">$2</code></pre>')
     .replace(/`([^`]+)`/g, '<code>$1</code>')
@@ -696,13 +741,6 @@ function renderMarkdown(text) {
     .replace(/^\\d+\\. (.+)$/gm, '<li>$1</li>')
     .replace(/^> (.+)$/gm, '<blockquote>$1</blockquote>')
     .replace(/^---$/gm, '<hr>')
-    .replace(/\\|(.+)\\|/g, function(match) {
-      const cells = match.split('|').filter(c => c.trim());
-      if (cells.every(c => /^[\\s-:]+$/.test(c))) return '';
-      const tag = match.includes('---') ? 'th' : 'td';
-      return '<tr>' + cells.map(c => '<' + tag + '>' + c.trim() + '</' + tag + '>').join('') + '</tr>';
-    })
-    .replace(/(<tr>.*<\\/tr>\\n?)+/g, '<table>$&</table>')
     .replace(/\\n\\n/g, '</p><p>')
     .replace(/\\n/g, '<br>');
 }
@@ -831,8 +869,8 @@ async function loadAccounts(){
       const statusBadge=a.status==='active'?'success':a.status==='cooldown'?'warn':a.status==='suspended'?'error':'error';
       const statusTextMap={active:_('accounts.available'),cooldown:_('accounts.cooldown'),unhealthy:_('accounts.unhealthy'),disabled:_('common.disabled'),suspended:_('accounts.suspended')};
       const statusText=statusTextMap[a.status]||a.status;
-      const authBadge=a.auth_method==='idc'?'info':'success';
-      const authText=a.auth_method==='idc'?'IdC':'Social';
+      const authBadge=(a.auth_method||'').toLowerCase()==='idc'?'info':'success';
+      const authText=(a.auth_method||'').toLowerCase()==='idc'?'IdC':'Social';
       const tokenStatus=a.token_expired?_('accounts.tokenExpired'):a.token_expiring_soon?_('accounts.tokenExpiring'):_('accounts.tokenValid');
       const tokenBadge=a.token_expired?'error':a.token_expiring_soon?'warn':'success';
       return `
@@ -890,6 +928,18 @@ async function queryUsage(id){
           <div><span style="color:var(--muted)">总额:</span> ${u.usage_limit.toFixed(2)}</div>
           <div><span style="color:var(--muted)">余额:</span> ${u.balance.toFixed(2)}</div>
           <div><span style="color:var(--muted)">使用率:</span> ${pct}%</div>
+        </div>
+      `;
+    }else if(d.unsupported){
+      // IdC 认证暂不支持用量查询
+      usageDiv.innerHTML=`
+        <div style="display:flex;align-items:center;gap:0.5rem">
+          <span class="badge warn">不支持</span>
+          <span style="color:var(--muted)">IdC 认证暂不支持用量查询</span>
+        </div>
+        <div style="margin-top:0.5rem;font-size:0.8rem;color:var(--muted)">
+          AWS IdC (IAM Identity Center) 登录的账号目前无法通过 API 查询用量信息。
+          您可以在 AWS 控制台查看用量。
         </div>
       `;
     }else{
@@ -1302,6 +1352,13 @@ async function loadFlowStats(){
   }catch(e){console.error(e)}
 }
 
+function clearFlowFilters(){
+  $('#flowProtocol').value='';
+  $('#flowState').value='';
+  $('#flowSearch').value='';
+  loadFlows();
+}
+
 async function loadFlows(){
   try{
     const protocol=$('#flowProtocol').value;
@@ -1646,18 +1703,20 @@ function _(key) {{ return I18N[key] || key; }}
         # Flows
         '>Flow 统计 <': f'>{t("flows.title")} <',
         '>流量监控<': f'>{t("flows.monitor")}<',
-        '>全部协议<': f'>{t("flows.allProtocols")}<',
-        '>全部状态<': f'>{t("flows.allStates")}<',
+        '>全部<': f'>{t("flows.all")}<',
         '>完成<': f'>{t("flows.completed")}<',
         '>错误<': f'>{t("flows.error")}<',
         '>流式中<': f'>{t("flows.streaming")}<',
         '>等待中<': f'>{t("flows.pending")}<',
-        'placeholder="搜索内容..."': f'placeholder="{t("flows.searchPlaceholder")}"',
+        'placeholder="输入关键词..."': f'placeholder="{t("flows.searchPlaceholder")}"',
         '>Flow 详情 <': f'>{t("flows.detail")} <',
+        '>协议<': f'>{t("flows.protocol")}<',
+        '>状态<': f'>{t("flows.state")}<',
         '>搜索<': f'>{t("common.search")}<',
         '>导出<': f'>{t("common.export")}<',
         '>刷新<': f'>{t("common.refresh")}<',
         '>关闭<': f'>{t("common.close")}<',
+        '>清除<': f'>{t("flows.clear")}<',
         # Monitor
         '>服务状态 <': f'>{t("monitor.serviceStatus")} <',
         '>配额状态<': f'>{t("monitor.quotaStatus")}<',

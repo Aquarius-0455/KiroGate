@@ -800,8 +800,8 @@ async function loadAccounts(){
       const statusBadge=a.status==='active'?'success':a.status==='cooldown'?'warn':a.status==='suspended'?'error':'error';
       const statusTextMap={active:_('accounts.available'),cooldown:_('accounts.cooldown'),unhealthy:_('accounts.unhealthy'),disabled:_('common.disabled'),suspended:_('accounts.suspended')};
       const statusText=statusTextMap[a.status]||a.status;
-      const authBadge=a.auth_method==='idc'?'info':'success';
-      const authText=a.auth_method==='idc'?'IdC':'Social';
+      const authBadge=(a.auth_method||'').toLowerCase()==='idc'?'info':'success';
+      const authText=(a.auth_method||'').toLowerCase()==='idc'?'IdC':'Social';
       const tokenStatus=a.token_expired?_('accounts.tokenExpired'):a.token_expiring_soon?_('accounts.tokenExpiring'):_('accounts.tokenValid');
       const tokenBadge=a.token_expired?'error':a.token_expiring_soon?'warn':'success';
       return `
@@ -859,6 +859,18 @@ async function queryUsage(id){
           <div><span style="color:var(--muted)">总额:</span> ${u.usage_limit.toFixed(2)}</div>
           <div><span style="color:var(--muted)">余额:</span> ${u.balance.toFixed(2)}</div>
           <div><span style="color:var(--muted)">使用率:</span> ${pct}%</div>
+        </div>
+      `;
+    }else if(d.unsupported){
+      // IdC 认证暂不支持用量查询
+      usageDiv.innerHTML=`
+        <div style="display:flex;align-items:center;gap:0.5rem">
+          <span class="badge warn">不支持</span>
+          <span style="color:var(--muted)">IdC 认证暂不支持用量查询</span>
+        </div>
+        <div style="margin-top:0.5rem;font-size:0.8rem;color:var(--muted)">
+          AWS IdC (IAM Identity Center) 登录的账号目前无法通过 API 查询用量信息。
+          您可以在 AWS 控制台查看用量。
         </div>
       `;
     }else{
