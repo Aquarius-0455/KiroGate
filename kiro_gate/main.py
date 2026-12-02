@@ -549,7 +549,7 @@ async def api_docs_content(doc_id: str):
 def run(port: int = 8080):
     import uvicorn
     from .core import state
-    host = os.environ.get("KIRO_PROXY_HOST", "0.0.0.0")
+    host = os.environ.get("KIRO_GATE_HOST", "0.0.0.0")
     state.current_port = port  # 设置当前端口供 WebUI 显示
     print(f"\n{'='*50}")
     print(f"  KiroGate v2.12.51522")
