@@ -102,6 +102,55 @@ CSS_ACCOUNTS = '''
 '''
 
 CSS_API = '''
+.api-header { background: linear-gradient(135deg, var(--accent) 0%, #818cf8 100%); border-radius: 16px; padding: 1.5rem; margin-bottom: 1.5rem; display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 1rem; }
+.api-header-content { color: #fff; }
+.api-title { font-size: 1.5rem; font-weight: 700; margin: 0; }
+.api-subtitle { font-size: 0.875rem; opacity: 0.9; margin-top: 0.25rem; }
+.api-base-url { display: flex; align-items: center; gap: 0.5rem; background: rgba(255,255,255,0.15); backdrop-filter: blur(10px); padding: 0.5rem 0.75rem; border-radius: 10px; }
+.api-base-label { font-size: 0.75rem; color: rgba(255,255,255,0.8); font-weight: 500; }
+.api-base-code { font-size: 0.875rem; color: #fff; background: none; padding: 0; }
+.api-copy-btn { background: rgba(255,255,255,0.2); border: none; color: #fff; padding: 0.4rem; border-radius: 6px; cursor: pointer; display: flex; align-items: center; justify-content: center; transition: all 0.2s; }
+.api-copy-btn:hover { background: rgba(255,255,255,0.3); }
+
+.api-section { background: var(--card); border-radius: 12px; padding: 1.25rem; margin-bottom: 1rem; border: 1px solid var(--border); }
+.api-section-title { display: flex; align-items: center; gap: 0.5rem; font-size: 1rem; font-weight: 600; margin: 0 0 1rem 0; color: var(--text); }
+.api-section-title svg { color: var(--accent); }
+.api-section-desc { font-size: 0.875rem; color: var(--muted); margin: -0.5rem 0 1rem 0; }
+
+.api-endpoints { display: grid; grid-template-columns: repeat(auto-fit, minmax(280px, 1fr)); gap: 1rem; }
+.api-endpoint-group { background: var(--bg); border-radius: 10px; padding: 1rem; }
+.api-endpoint-header { font-size: 0.75rem; font-weight: 600; color: var(--muted); text-transform: uppercase; letter-spacing: 0.05em; margin-bottom: 0.75rem; }
+.api-endpoint-item { display: flex; align-items: center; gap: 0.5rem; margin-bottom: 0.5rem; }
+.api-endpoint-item:last-child { margin-bottom: 0; }
+.api-method { padding: 0.25rem 0.5rem; border-radius: 4px; font-size: 0.65rem; font-weight: 700; text-transform: uppercase; }
+.api-method.get { background: #dcfce7; color: #166534; }
+.api-method.post { background: #fef3c7; color: #92400e; }
+.api-endpoint-item code { font-size: 0.8rem; color: var(--text); background: none; padding: 0; }
+
+.api-configs { display: grid; grid-template-columns: repeat(auto-fit, minmax(260px, 1fr)); gap: 1rem; }
+.api-config-card { background: var(--bg); border-radius: 10px; padding: 1rem; text-align: center; }
+.api-config-icon { width: 48px; height: 48px; background: linear-gradient(135deg, var(--accent), #818cf8); border-radius: 12px; display: flex; align-items: center; justify-content: center; margin: 0 auto 0.75rem; color: #fff; }
+.api-config-name { font-weight: 600; margin-bottom: 0.75rem; color: var(--text); }
+.api-config-code { text-align: left; background: var(--card); border: 1px solid var(--border); border-radius: 8px; padding: 0.75rem; margin: 0; font-size: 0.8rem; }
+.api-config-code code { background: none; padding: 0; color: var(--text); }
+
+.api-terminal-tabs { display: flex; gap: 0.5rem; margin-bottom: 1rem; flex-wrap: wrap; }
+.api-terminal-tab { padding: 0.5rem 1rem; border-radius: 8px; border: 1px solid var(--border); background: var(--bg); color: var(--muted); font-size: 0.875rem; cursor: pointer; transition: all 0.2s; }
+.api-terminal-tab:hover { border-color: var(--accent); color: var(--accent); }
+.api-terminal-tab.active { background: var(--accent); color: #fff; border-color: var(--accent); }
+.api-terminal-content { background: #1e1e2e; border-radius: 10px; padding: 1rem; }
+.api-terminal-code { margin: 0 0 0.75rem 0; background: none; }
+.api-terminal-code code { color: #a6e3a1; font-size: 0.8rem; background: none; padding: 0; }
+
+@media (prefers-color-scheme: dark) {
+  .api-method.get { background: #14532d; color: #86efac; }
+  .api-method.post { background: #78350f; color: #fde68a; }
+}
+@media (max-width: 640px) {
+  .api-header { flex-direction: column; align-items: flex-start; }
+  .api-base-url { width: 100%; }
+}
+
 .endpoint { display: flex; align-items: center; gap: 0.5rem; margin-bottom: 0.5rem; padding: 0.5rem; background: var(--bg); border-radius: 8px; }
 .method { padding: 0.3rem 0.6rem; border-radius: 6px; font-size: 0.7rem; font-weight: 700; text-transform: uppercase; letter-spacing: 0.05em; }
 .method.get { background: #dcfce7; color: #166534; }
@@ -129,6 +178,54 @@ CSS_API = '''
   .filter-group { width: calc(50% - 0.375rem); }
   .search-group { width: 100%; }
   .filter-actions { width: 100%; justify-content: flex-end; }
+}
+'''
+
+CSS_LOGS = '''
+.logs-toolbar { display: flex; justify-content: space-between; align-items: center; margin-bottom: 1rem; padding: 0.75rem 1rem; background: var(--card); border-radius: 12px; border: 1px solid var(--border); }
+.logs-toolbar-left { display: flex; gap: 0.5rem; align-items: center; }
+.logs-toolbar-right { display: flex; gap: 0.5rem; align-items: center; }
+.logs-filter-chip { padding: 0.4rem 0.875rem; border-radius: 20px; font-size: 0.8rem; font-weight: 500; cursor: pointer; transition: all 0.2s; background: var(--bg); color: var(--muted); border: 1px solid var(--border); display: flex; align-items: center; gap: 0.35rem; }
+.logs-filter-chip:hover { border-color: var(--accent); color: var(--accent); }
+.logs-filter-chip.active { background: var(--accent); color: #fff; border-color: var(--accent); }
+.logs-dot { width: 8px; height: 8px; border-radius: 50%; }
+.logs-dot.success { background: var(--success); }
+.logs-dot.error { background: var(--error); }
+.logs-icon-btn { padding: 0.5rem; border-radius: 8px; background: transparent; border: 1px solid var(--border); color: var(--muted); cursor: pointer; display: flex; align-items: center; justify-content: center; transition: all 0.2s; }
+.logs-icon-btn:hover { border-color: var(--accent); color: var(--accent); background: var(--bg); }
+.logs-summary { display: grid; grid-template-columns: repeat(4, 1fr); gap: 1rem; margin-bottom: 1rem; }
+.logs-summary-item { text-align: center; padding: 1rem; background: var(--card); border-radius: 12px; border: 1px solid var(--border); }
+.logs-summary-value { font-size: 1.5rem; font-weight: 700; background: var(--gradient); -webkit-background-clip: text; -webkit-text-fill-color: transparent; background-clip: text; }
+.logs-summary-value.success { background: var(--success); -webkit-background-clip: text; background-clip: text; }
+.logs-summary-value.error { background: var(--error); -webkit-background-clip: text; background-clip: text; }
+.logs-summary-label { font-size: 0.75rem; color: var(--muted); margin-top: 0.25rem; }
+.logs-list { display: flex; flex-direction: column; gap: 0.5rem; }
+.logs-item { display: flex; align-items: center; gap: 1rem; padding: 0.875rem 1rem; background: var(--card); border-radius: 10px; border: 1px solid var(--border); transition: all 0.2s; cursor: pointer; }
+.logs-item:hover { border-color: var(--accent); box-shadow: 0 2px 8px rgba(99, 102, 241, 0.1); }
+.logs-item-status { width: 10px; height: 10px; border-radius: 50%; flex-shrink: 0; }
+.logs-item-status.success { background: var(--success); box-shadow: 0 0 6px var(--success); }
+.logs-item-status.error { background: var(--error); box-shadow: 0 0 6px var(--error); }
+.logs-item-status.warn { background: var(--warn); box-shadow: 0 0 6px var(--warn); }
+.logs-item-main { flex: 1; min-width: 0; }
+.logs-item-path { font-weight: 500; font-size: 0.875rem; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.logs-item-meta { display: flex; gap: 1rem; font-size: 0.75rem; color: var(--muted); margin-top: 0.25rem; }
+.logs-item-meta span { display: flex; align-items: center; gap: 0.25rem; }
+.logs-item-right { display: flex; align-items: center; gap: 1rem; flex-shrink: 0; }
+.logs-item-duration { font-size: 0.875rem; font-weight: 600; color: var(--text); min-width: 60px; text-align: right; }
+.logs-item-code { padding: 0.25rem 0.5rem; border-radius: 6px; font-size: 0.75rem; font-weight: 600; }
+.logs-item-code.success { background: #dcfce7; color: #166534; }
+.logs-item-code.error { background: #fee2e2; color: #991b1b; }
+.logs-item-code.warn { background: #fef3c7; color: #92400e; }
+.logs-empty { display: flex; flex-direction: column; align-items: center; justify-content: center; padding: 3rem; color: var(--muted); gap: 1rem; }
+@media (prefers-color-scheme: dark) {
+  .logs-item-code.success { background: #14532d; color: #86efac; }
+  .logs-item-code.error { background: #7f1d1d; color: #fca5a5; }
+  .logs-item-code.warn { background: #78350f; color: #fde68a; }
+}
+@media (max-width: 640px) {
+  .logs-summary { grid-template-columns: repeat(2, 1fr); }
+  .logs-item { flex-wrap: wrap; }
+  .logs-item-meta { flex-wrap: wrap; gap: 0.5rem; }
 }
 '''
 
@@ -161,7 +258,7 @@ CSS_DOCS = '''
 }
 '''
 
-CSS_STYLES = CSS_BASE + CSS_LAYOUT + CSS_COMPONENTS + CSS_FORMS + CSS_ACCOUNTS + CSS_API + CSS_DOCS
+CSS_STYLES = CSS_BASE + CSS_LAYOUT + CSS_COMPONENTS + CSS_FORMS + CSS_ACCOUNTS + CSS_API + CSS_LOGS + CSS_DOCS
 
 
 # ==================== HTML 模板 ====================
@@ -360,56 +457,142 @@ HTML_ACCOUNTS = '''
 
 HTML_LOGS = '''
 <div class="panel" id="logs">
-  <div class="card">
-    <h3>请求日志 <button class="secondary small" onclick="loadLogs()">刷新</button></h3>
-    <table>
-      <thead><tr><th>时间</th><th>路径</th><th>模型</th><th>账号</th><th>状态</th><th>耗时</th></tr></thead>
-      <tbody id="logTable"></tbody>
-    </table>
+  <div class="logs-toolbar">
+    <div class="logs-toolbar-left">
+      <div class="logs-filter-chip active" data-filter="all" onclick="filterLogs('all')">全部</div>
+      <div class="logs-filter-chip" data-filter="success" onclick="filterLogs('success')">
+        <span class="logs-dot success"></span>成功
+      </div>
+      <div class="logs-filter-chip" data-filter="error" onclick="filterLogs('error')">
+        <span class="logs-dot error"></span>错误
+      </div>
+    </div>
+    <div class="logs-toolbar-right">
+      <button class="logs-icon-btn" onclick="loadLogs()" title="刷新">
+        <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M21 12a9 9 0 1 1-9-9c2.52 0 4.93 1 6.74 2.74L21 8"/><path d="M21 3v5h-5"/></svg>
+      </button>
+      <button class="logs-icon-btn" onclick="clearLogs()" title="清空">
+        <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M3 6h18"/><path d="M8 6V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2"/><path d="M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6"/></svg>
+      </button>
+    </div>
+  </div>
+  <div class="logs-summary" id="logsSummary">
+    <div class="logs-summary-item">
+      <span class="logs-summary-value" id="logsTotal">0</span>
+      <span class="logs-summary-label">总请求</span>
+    </div>
+    <div class="logs-summary-item">
+      <span class="logs-summary-value success" id="logsSuccess">0</span>
+      <span class="logs-summary-label">成功</span>
+    </div>
+    <div class="logs-summary-item">
+      <span class="logs-summary-value error" id="logsErrors">0</span>
+      <span class="logs-summary-label">错误</span>
+    </div>
+    <div class="logs-summary-item">
+      <span class="logs-summary-value" id="logsAvgTime">0ms</span>
+      <span class="logs-summary-label">平均耗时</span>
+    </div>
+  </div>
+  <div class="logs-list" id="logsList"></div>
+  <div class="logs-empty" id="logsEmpty" style="display:none">
+    <svg width="48" height="48" viewBox="0 0 24 24" fill="none" stroke="var(--muted)" stroke-width="1.5"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><path d="M14 2v6h6"/><path d="M12 18v-6"/><path d="M9 15h6"/></svg>
+    <p>暂无请求记录</p>
   </div>
 </div>
 '''
 
 HTML_API = '''
 <div class="panel" id="api">
-  <div class="card">
-    <h3>API 端点</h3>
-    <p style="color:var(--muted);font-size:0.875rem;margin-bottom:1rem">支持 OpenAI、Anthropic、Gemini 三种协议</p>
-    <h4 style="color:var(--muted);margin-bottom:0.5rem">OpenAI 协议</h4>
-    <div class="endpoint"><span class="method post">POST</span><code>/v1/chat/completions</code></div>
-    <div class="endpoint"><span class="method get">GET</span><code>/v1/models</code></div>
-    <h4 style="color:var(--muted);margin-top:1rem;margin-bottom:0.5rem">Anthropic 协议</h4>
-    <div class="endpoint"><span class="method post">POST</span><code>/v1/messages</code></div>
-    <div class="endpoint"><span class="method post">POST</span><code>/v1/messages/count_tokens</code></div>
-    <h4 style="color:var(--muted);margin-top:1rem;margin-bottom:0.5rem">Gemini 协议</h4>
-    <div class="endpoint"><span class="method post">POST</span><code>/v1/models/{model}:generateContent</code></div>
-    <h4 style="margin-top:1rem;color:var(--muted)">Base URL</h4>
-    <pre><code id="baseUrl"></code></pre>
-    <button class="copy-btn" onclick="copy(location.origin)" style="margin-top:0.5rem">复制</button>
+  <div class="api-header">
+    <div class="api-header-content">
+      <h2 class="api-title">API 接入指南</h2>
+      <p class="api-subtitle">支持 OpenAI、Anthropic、Gemini 三种协议，兼容主流 AI 工具</p>
+    </div>
+    <div class="api-base-url">
+      <span class="api-base-label">Base URL</span>
+      <code class="api-base-code" id="baseUrl"></code>
+      <button class="api-copy-btn" onclick="copy(location.origin)" title="复制">
+        <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="9" y="9" width="13" height="13" rx="2"/><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/></svg>
+      </button>
+    </div>
   </div>
-  <div class="card">
-    <h3>配置示例</h3>
-    <h4 style="color:var(--muted);margin-bottom:0.5rem">Claude Code</h4>
-    <pre><code>Base URL: <span class="pyUrl"></span>
+
+  <div class="api-section">
+    <h3 class="api-section-title">
+      <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M4 4h16c1.1 0 2 .9 2 2v12c0 1.1-.9 2-2 2H4c-1.1 0-2-.9-2-2V6c0-1.1.9-2 2-2z"/><polyline points="22,6 12,13 2,6"/></svg>
+      API 端点
+    </h3>
+    <div class="api-endpoints">
+      <div class="api-endpoint-group">
+        <div class="api-endpoint-header">OpenAI 协议</div>
+        <div class="api-endpoint-item"><span class="api-method post">POST</span><code>/v1/chat/completions</code></div>
+        <div class="api-endpoint-item"><span class="api-method get">GET</span><code>/v1/models</code></div>
+      </div>
+      <div class="api-endpoint-group">
+        <div class="api-endpoint-header">Anthropic 协议</div>
+        <div class="api-endpoint-item"><span class="api-method post">POST</span><code>/v1/messages</code></div>
+        <div class="api-endpoint-item"><span class="api-method post">POST</span><code>/v1/messages/count_tokens</code></div>
+      </div>
+      <div class="api-endpoint-group">
+        <div class="api-endpoint-header">Gemini 协议</div>
+        <div class="api-endpoint-item"><span class="api-method post">POST</span><code>/v1/models/{model}:generateContent</code></div>
+      </div>
+    </div>
+  </div>
+
+  <div class="api-section">
+    <h3 class="api-section-title">
+      <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 2L2 7l10 5 10-5-10-5z"/><path d="M2 17l10 5 10-5"/><path d="M2 12l10 5 10-5"/></svg>
+      快速配置
+    </h3>
+    <div class="api-configs">
+      <div class="api-config-card">
+        <div class="api-config-icon">
+          <svg width="24" height="24" viewBox="0 0 24 24" fill="currentColor"><path d="M12 2C6.48 2 2 6.48 2 12s4.48 10 10 10 10-4.48 10-10S17.52 2 12 2zm-1 17.93c-3.95-.49-7-3.85-7-7.93 0-.62.08-1.21.21-1.79L9 15v1c0 1.1.9 2 2 2v1.93zm6.9-2.54c-.26-.81-1-1.39-1.9-1.39h-1v-3c0-.55-.45-1-1-1H8v-2h2c.55 0 1-.45 1-1V7h2c1.1 0 2-.9 2-2v-.41c2.93 1.19 5 4.06 5 7.41 0 2.08-.8 3.97-2.1 5.39z"/></svg>
+        </div>
+        <div class="api-config-name">Claude Code</div>
+        <pre class="api-config-code"><code>Base URL: <span class="pyUrl"></span>
 API Key: any
 模型: claude-sonnet-4.5</code></pre>
-    <h4 style="color:var(--muted);margin-top:1rem;margin-bottom:0.5rem">Codex CLI</h4>
-    <pre><code>Endpoint: <span class="pyUrl"></span>/v1
+      </div>
+      <div class="api-config-card">
+        <div class="api-config-icon">
+          <svg width="24" height="24" viewBox="0 0 24 24" fill="currentColor"><path d="M9.4 16.6L4.8 12l4.6-4.6L8 6l-6 6 6 6 1.4-1.4zm5.2 0l4.6-4.6-4.6-4.6L16 6l6 6-6 6-1.4-1.4z"/></svg>
+        </div>
+        <div class="api-config-name">Codex CLI</div>
+        <pre class="api-config-code"><code>Endpoint: <span class="pyUrl"></span>/v1
 API Key: any
 模型: gpt-4o</code></pre>
+      </div>
+    </div>
   </div>
-  <div class="card">
-    <h3>Claude Code 终端配置</h3>
-    <p style="color:var(--muted);font-size:0.875rem;margin-bottom:1rem">Claude Code 终端版需要配置 <code>~/.claude/settings.json</code> 才能跳过登录使用代理</p>
-    
-    <h4 style="color:var(--muted);margin-bottom:0.5rem">临时生效（当前终端）</h4>
-    <pre id="envTempCmd"><code>export ANTHROPIC_BASE_URL="<span class="pyUrl"></span>"
+
+  <div class="api-section">
+    <h3 class="api-section-title">
+      <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="4" y="4" width="16" height="16" rx="2"/><path d="M9 9h6v6H9z"/></svg>
+      Claude Code 终端配置
+    </h3>
+    <p class="api-section-desc">终端版需要配置 <code>~/.claude/settings.json</code> 才能跳过登录使用代理</p>
+
+    <div class="api-terminal-tabs">
+      <button class="api-terminal-tab active" onclick="switchTerminalTab('temp')">临时生效</button>
+      <button class="api-terminal-tab" onclick="switchTerminalTab('perm')">永久生效（推荐）</button>
+      <button class="api-terminal-tab" onclick="switchTerminalTab('clear')">清除配置</button>
+    </div>
+
+    <div class="api-terminal-content" id="terminalTemp">
+      <pre class="api-terminal-code"><code>export ANTHROPIC_BASE_URL="<span class="pyUrl"></span>"
 export ANTHROPIC_AUTH_TOKEN="sk-any"
 export CLAUDE_CODE_DISABLE_NONESSENTIAL_TRAFFIC=1</code></pre>
-    <button class="copy-btn" onclick="copyEnvTemp()" style="margin-top:0.5rem">复制命令</button>
-    
-    <h4 style="color:var(--muted);margin-top:1rem;margin-bottom:0.5rem">永久生效（推荐，写入配置文件）</h4>
-    <pre id="envPermCmd"><code># 写入 Claude Code 配置文件
+      <button class="btn primary small" onclick="copyEnvTemp()">
+        <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="9" y="9" width="13" height="13" rx="2"/><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/></svg>
+        复制命令
+      </button>
+    </div>
+
+    <div class="api-terminal-content" id="terminalPerm" style="display:none">
+      <pre class="api-terminal-code"><code># 写入 Claude Code 配置文件
 mkdir -p ~/.claude
 cat > ~/.claude/settings.json << 'EOF'
 {
@@ -419,34 +602,24 @@ cat > ~/.claude/settings.json << 'EOF'
     "CLAUDE_CODE_DISABLE_NONESSENTIAL_TRAFFIC": "1"
   }
 }
-EOF</code></pre>
-    <button class="copy-btn" onclick="copyEnvPerm()" style="margin-top:0.5rem">复制命令</button>
-    
-    <h4 style="color:var(--muted);margin-top:1rem;margin-bottom:0.5rem">清除配置</h4>
-    <pre id="envClearCmd"><code># 删除 Claude Code 配置
+EOF
+echo "配置完成，请重新打开终端运行 claude"</code></pre>
+      <button class="btn primary small" onclick="copyEnvPerm()">
+        <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="9" y="9" width="13" height="13" rx="2"/><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/></svg>
+        复制命令
+      </button>
+    </div>
+
+    <div class="api-terminal-content" id="terminalClear" style="display:none">
+      <pre class="api-terminal-code"><code># 删除 Claude Code 配置
 rm -f ~/.claude/settings.json
-unset ANTHROPIC_BASE_URL ANTHROPIC_AUTH_TOKEN CLAUDE_CODE_DISABLE_NONESSENTIAL_TRAFFIC</code></pre>
-    <button class="copy-btn" onclick="copyEnvClear()" style="margin-top:0.5rem">复制命令</button>
-    
-    <p style="color:var(--muted);font-size:0.75rem;margin-top:1rem">
-      💡 使用 <code>ANTHROPIC_AUTH_TOKEN</code> + <code>CLAUDE_CODE_DISABLE_NONESSENTIAL_TRAFFIC=1</code> 可跳过登录
-    </p>
-  </div>
-  <div class="card">
-    <h3>模型映射</h3>
-    <p style="color:var(--muted);font-size:0.875rem;margin-bottom:1rem">支持多种模型名称，自动映射到 Kiro 模型</p>
-    <table>
-      <thead><tr><th>Kiro 模型</th><th>能力</th><th>可用名称</th></tr></thead>
-      <tbody>
-        <tr><td><code>claude-sonnet-4.5</code></td><td>⭐⭐⭐⭐ 默认</td><td>sonnet, gpt-4o, gpt-4, o1-mini, claude-3-5-sonnet-*, gemini-1.5-pro, gemini-2.0-flash</td></tr>
-        <tr><td><code>claude-haiku-4.5</code></td><td>⚡ 快速</td><td>haiku, gpt-4o-mini, gpt-3.5-turbo, claude-3-5-haiku-*</td></tr>
-        <tr><td><code>claude-opus-4.5</code></td><td>⭐⭐⭐⭐⭐ 最强</td><td>opus, o1, o1-preview, claude-3-opus-*, gemini-2.0-flash-thinking</td></tr>
-        <tr><td><code>auto</code></td><td>🤖 自动</td><td>auto</td></tr>
-      </tbody>
-    </table>
-    <p style="color:var(--muted);font-size:0.75rem;margin-top:0.75rem">
-      💡 可直接使用 claude-sonnet-4.5、auto 或任意映射名称
-    </p>
+unset ANTHROPIC_BASE_URL ANTHROPIC_AUTH_TOKEN CLAUDE_CODE_DISABLE_NONESSENTIAL_TRAFFIC
+echo "配置已清除"</code></pre>
+      <button class="btn primary small" onclick="copyEnvClear()">
+        <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="9" y="9" width="13" height="13" rx="2"/><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/></svg>
+        复制命令
+      </button>
+    </div>
   </div>
 </div>
 '''
@@ -646,6 +819,16 @@ unset ANTHROPIC_BASE_URL ANTHROPIC_AUTH_TOKEN CLAUDE_CODE_DISABLE_NONESSENTIAL_T
 echo "配置已清除"`);
 }
 
+function switchTerminalTab(tab){
+  const tabs = document.querySelectorAll('.api-terminal-tab');
+  tabs.forEach(t => t.classList.remove('active'));
+  event.target.classList.add('active');
+
+  document.getElementById('terminalTemp').style.display = tab === 'temp' ? 'block' : 'none';
+  document.getElementById('terminalPerm').style.display = tab === 'perm' ? 'block' : 'none';
+  document.getElementById('terminalClear').style.display = tab === 'clear' ? 'block' : 'none';
+}
+
 function formatUptime(s){
   if(s<60)return s+_('time.seconds');
   if(s<3600)return Math.floor(s/60)+_('time.minutes');
@@ -836,21 +1019,89 @@ async function runSpeedtest(){
 
 JS_LOGS = '''
 // Logs
+let logsData = [];
+let logsFilter = 'all';
+
 async function loadLogs(){
   try{
-    const r=await fetch('/api/logs?limit=50');
+    const r=await fetch('/api/logs?limit=100');
     const d=await r.json();
-    $('#logTable').innerHTML=(d.logs||[]).map(l=>`
-      <tr>
-        <td>${new Date(l.timestamp*1000).toLocaleTimeString()}</td>
-        <td>${l.path}</td>
-        <td>${l.model||'-'}</td>
-        <td>${l.account_id||'-'}</td>
-        <td><span class="badge ${l.status<400?'success':l.status<500?'warn':'error'}">${l.status}</span></td>
-        <td>${l.duration_ms.toFixed(0)}ms</td>
-      </tr>
-    `).join('');
+    logsData = d.logs || [];
+    updateLogsSummary();
+    renderLogs();
   }catch(e){console.error(e)}
+}
+
+function updateLogsSummary(){
+  const total = logsData.length;
+  const success = logsData.filter(l => l.status < 400).length;
+  const errors = logsData.filter(l => l.status >= 400).length;
+  const avgTime = total > 0 ? (logsData.reduce((sum, l) => sum + (l.duration_ms || 0), 0) / total).toFixed(0) : 0;
+
+  $('#logsTotal').textContent = total;
+  $('#logsSuccess').textContent = success;
+  $('#logsErrors').textContent = errors;
+  $('#logsAvgTime').textContent = avgTime + 'ms';
+}
+
+function filterLogs(filter){
+  logsFilter = filter;
+  $$('.logs-filter-chip').forEach(chip => {
+    chip.classList.toggle('active', chip.dataset.filter === filter);
+  });
+  renderLogs();
+}
+
+function renderLogs(){
+  let filtered = logsData;
+  if(logsFilter === 'success') filtered = logsData.filter(l => l.status < 400);
+  else if(logsFilter === 'error') filtered = logsData.filter(l => l.status >= 400);
+
+  if(filtered.length === 0){
+    $('#logsList').innerHTML = '';
+    $('#logsEmpty').style.display = 'flex';
+    return;
+  }
+
+  $('#logsEmpty').style.display = 'none';
+  $('#logsList').innerHTML = filtered.map(l => {
+    const statusClass = l.status < 400 ? 'success' : l.status < 500 ? 'warn' : 'error';
+    const time = new Date(l.timestamp * 1000).toLocaleTimeString();
+    const duration = (l.duration_ms || 0).toFixed(0);
+    return `
+      <div class="logs-item" onclick="showLogDetail(${l.timestamp})">
+        <div class="logs-item-status ${statusClass}"></div>
+        <div class="logs-item-main">
+          <div class="logs-item-path">${escapeHtml(l.path)}</div>
+          <div class="logs-item-meta">
+            <span>${time}</span>
+            <span>${l.model || '-'}</span>
+            <span>${l.account_id || '-'}</span>
+          </div>
+        </div>
+        <div class="logs-item-right">
+          <span class="logs-item-duration">${duration}ms</span>
+          <span class="logs-item-code ${statusClass}">${l.status}</span>
+        </div>
+      </div>
+    `;
+  }).join('');
+}
+
+async function clearLogs(){
+  if(!confirm('确定清空所有日志记录？')) return;
+  try{
+    await fetch('/api/logs', {method: 'DELETE'});
+    logsData = [];
+    updateLogsSummary();
+    renderLogs();
+  }catch(e){alert('清空失败: ' + e.message)}
+}
+
+function showLogDetail(timestamp){
+  const log = logsData.find(l => l.timestamp === timestamp);
+  if(!log) return;
+  alert(`路径: ${log.path}\\n状态: ${log.status}\\n模型: ${log.model || '-'}\\n账号: ${log.account_id || '-'}\\n耗时: ${log.duration_ms?.toFixed(0) || 0}ms\\n时间: ${new Date(log.timestamp * 1000).toLocaleString()}`);
 }
 '''
 
